@@ -21,7 +21,7 @@ export interface ArcticShiftVortexProps {
  */
 export default function ArcticShiftVortex({
   title = "ARCTICSHIFT",
-  tagline = "Move Data. Not Complexity.",
+  tagline,
   tiles = DEFAULT_TILES,
   className,
   children,
@@ -83,7 +83,7 @@ export default function ArcticShiftVortex({
       <canvas ref={canvasRef} className="asv__canvas" aria-hidden="true" />
       <div className="asv__center" ref={titleRef}>
         <h1 className="asv__title">{title}</h1>
-        <p className="asv__tagline">{tagline}</p>
+        {tagline ? <p className="asv__tagline">{tagline}</p> : null}
         {children}
       </div>
     </section>
