@@ -43,12 +43,13 @@
   margin: 0;
   font-family: "Inter", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
   font-weight: 800;
-  font-size: clamp(2.4rem, 6.4vw, 7.2rem);
-  line-height: 0.95;
+  width: min(1100px, 92vw);
+  font-size: clamp(2rem, 4.6vw, 4.8rem);
+  line-height: 1.08;
   letter-spacing: -0.045em;
-  text-transform: uppercase;
+  text-transform: none;
   color: #f6f6f4;
-  white-space: nowrap;
+  white-space: pre-line;
   text-shadow: 0 0 40px rgba(0, 0, 0, 0.55);
   pointer-events: none;
 }
@@ -64,7 +65,7 @@
 }
 
 @media (max-width: 700px) {
-  .asv__title { font-size: min(10.4vw, 3.4rem); letter-spacing: -0.04em; }
+  .asv__title { width: 92vw; font-size: clamp(1.75rem, 7.2vw, 3rem); line-height: 1.12; letter-spacing: -0.04em; }
   .asv__tagline { font-size: 0.82rem; }
 }
 
