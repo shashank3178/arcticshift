@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import ArcticShiftVortex from '@/components/ArcticShiftVortex';
 import Image from 'next/image';
 import { auth0 } from '@/lib/auth0';
 import { ArrowRight, ArrowUpRight, Database, Workflow, Activity, ShieldCheck, CheckCircle2, GitBranch, Play, Layers3, Zap } from 'lucide-react';
@@ -30,23 +31,18 @@ export default async function Home() {
       </div>
     </header>
 
-    <section className="relative isolate min-h-[calc(100svh-68px)] overflow-hidden bg-black text-white">
-      <div className="absolute inset-0 -z-30 bg-cover bg-center" style={{ backgroundImage: "url('/images/arcticshift-hero-bg.jpg')" }} />
-      <div className="absolute inset-0 -z-20 bg-black/90" />
-      <div className="absolute inset-0 -z-10 opacity-30" style={{ backgroundImage: "radial-gradient(ellipse at 50% 42%, transparent 0%, rgba(0,0,0,.45) 65%, #000 100%), linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px)", backgroundSize: "100% 100%, 112px 112px, 112px 112px" }} />
-      <div className="pointer-events-none absolute inset-y-[68px] left-1/2 hidden w-[min(670px,90vw)] -translate-x-1/2 border-x border-white/[.09] md:block" />
-      <div className="relative mx-auto min-h-[calc(100svh-68px)] max-w-[1500px] px-5 pb-20 pt-12 sm:pt-14 lg:px-8 lg:pt-14">
-        <div className="mx-auto w-full max-w-[670px] md:ml-[24%] md:mr-0">
-          <h1 className="max-w-[780px] text-[clamp(3rem,5.25vw,5.4rem)] font-semibold leading-[.99] tracking-[-.065em] text-white">Move data with confidence. <span className="text-white/55">From source to production.</span></h1>
-          <p className="mt-5 max-w-[500px] text-[15px] leading-[1.6] text-white/65 sm:text-[17px]">The data integration control plane to connect, orchestrate, and monitor every pipeline across your organization.</p>
-          <Link href={workspaceHref} className="mt-6 flex h-[46px] w-[225px] items-center justify-between bg-gradient-to-r from-orange-500/80 to-fuchsia-700/80 px-4 text-[12px] font-bold text-white transition hover:brightness-110">Start building with ArcticShift <ArrowRight size={15} /></Link>
-        </div>
-        <div className="absolute bottom-10 left-5 hidden -rotate-90 origin-bottom-left text-[8px] font-semibold tracking-[.25em] text-white/30 lg:block">DATA IN MOTION</div>
-      </div>
-      <div className="absolute bottom-0 inset-x-0 border-t border-white/15 bg-transparent py-4">
-        <div className="platform-marquee"><div className="platform-track">{[...platforms, ...platforms].map((p, i) => <span key={i} className="platform-word">{p}</span>)}</div></div>
-      </div>
-    </section>
+    <ArcticShiftVortex
+      className="asv--hero"
+      title="ARCTICSHIFT"
+      tagline="Move data. Not complexity."
+    >
+      <Link
+        href={workspaceHref}
+        className="asv__cta"
+      >
+        Start building with ArcticShift <ArrowRight size={15} />
+      </Link>
+    </ArcticShiftVortex>
 
 
     <section className="relative isolate w-full overflow-hidden bg-white px-6 pb-12 pt-16 text-center sm:pt-20">
