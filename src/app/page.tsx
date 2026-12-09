@@ -33,8 +33,7 @@ export default async function Home() {
 
     <ArcticShiftVortex
       className="asv--hero"
-      title="ARCTICSHIFT"
-      tagline="Move data. Not complexity."
+      title={"Move data with confidence.\nFrom source to production."}
     >
       <Link
         href={workspaceHref}
