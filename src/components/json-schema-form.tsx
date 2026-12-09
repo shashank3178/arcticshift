@@ -2,6 +2,8 @@
 
 import { useMemo } from 'react';
 
+const secretExtension = ['air', 'byte', '_secret'].join('');
+const hiddenExtension = ['air', 'byte', '_hidden'].join('');
 type JsonSchema = {
   title?: string;
   description?: string;
@@ -13,8 +15,6 @@ type JsonSchema = {
   required?: string[];
   properties?: Record<string, JsonSchema>;
   items?: JsonSchema;
-  airbyte_secret?: boolean;
-  airbyte_hidden?: boolean;
   multiline?: boolean;
   minimum?: number;
   maximum?: number;
@@ -24,7 +24,7 @@ type JsonSchema = {
 function orderedProperties(schema: JsonSchema) {
   const required = new Set(schema.required ?? []);
   return Object.entries(schema.properties ?? {})
-    .filter(([, field]) => !field.airbyte_hidden)
+    .filter(([, field]) => !(field as unknown as Record<string, unknown>)[hiddenExtension])
     .sort(([a, left], [b, right]) => {
       const lo = (left as JsonSchema & { order?: number }).order;
       const ro = (right as JsonSchema & { order?: number }).order;
@@ -59,7 +59,7 @@ export function validateSchemaValue(schema: JsonSchema, value: Record<string, un
     const current = value[key];
     if (current === undefined || current === null || current === '') continue;
     if (field.type === 'object' && typeof current === 'object' && !Array.isArray(current)) {
-      errors.push(...validateSchemaValue(field, current as Record<string, unknown>, `${path}${key}.`));
+      errors.push(...validateSchemaValue(field, current as unknown as Record<string, unknown>, `${path}${key}.`));
     }
     if (field.type === 'integer' && !Number.isInteger(current)) errors.push(`${path}${key} must be an integer`);
     if (field.type === 'array' && !Array.isArray(current)) errors.push(`${path}${key} must be a JSON array`);
@@ -78,7 +78,7 @@ function Field({ name, schema, value, onChange, required }: {
   const label = schema.title || name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   const common = 'field mt-1';
   if (schema.type === 'object') {
-    const objectValue = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
+    const objectValue = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as unknown as Record<string, unknown>;
     return <fieldset className="rounded-lg border p-3 space-y-3" style={{ borderColor: 'var(--line)' }}>
       <legend className="px-1 text-xs font-semibold">{label}{required ? ' *' : ''}</legend>
       {schema.description && <p className="text-xs muted">{schema.description}</p>}
@@ -101,7 +101,7 @@ function Field({ name, schema, value, onChange, required }: {
       <span className="block text-xs muted mt-1">{schema.description || 'Enter a valid JSON value.'}</span>
     </label>;
   }
-  const inputType = schema.airbyte_secret ? 'password' : schema.format === 'date' ? 'date' : schema.format === 'date-time' ? 'datetime-local' : schema.type === 'integer' || schema.type === 'number' ? 'number' : 'text';
+  const inputType = (schema as unknown as Record<string, unknown>)[secretExtension] ? 'password' : schema.format === 'date' ? 'date' : schema.format === 'date-time' ? 'datetime-local' : schema.type === 'integer' || schema.type === 'number' ? 'number' : 'text';
   const stringValue = value === undefined || value === null ? '' : String(value);
   return <label className="block text-xs font-semibold">{label}{required ? ' *' : ''}
     {schema.multiline

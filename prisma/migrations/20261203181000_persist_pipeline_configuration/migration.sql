@@ -1,0 +1,1 @@
+ALTER TABLE "Pipeline" ADD COLUMN "configuration" JSONB;

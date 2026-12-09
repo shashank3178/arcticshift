@@ -169,6 +169,7 @@ model Pipeline {
   sourceIntegrationId   String
   destinationIntegrationId String
   externalConnectionId  String
+  configuration         Json?
   status                PipelineStatus @default(ACTIVE)
   schedule              Json?
   createdAt             DateTime       @default(now())
@@ -194,11 +195,14 @@ model JobRun {
   startedAt      DateTime?
   finishedAt     DateTime?
   duration       Int?
+  bytesSynced    BigInt?
+  rowsSynced     BigInt?
   errorSummary   String?
   createdAt      DateTime  @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   pipeline     Pipeline     @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  metricSamples JobMetricSample[]
 
   @@unique([pipelineId, externalJobId])
   @@index([organizationId, status, createdAt])
@@ -234,4 +238,16 @@ model Notification {
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+}
+
+
+model JobMetricSample {
+  id        String   @id @default(cuid())
+  jobId     String
+  sampledAt DateTime @default(now())
+  bytesSynced BigInt?
+  rowsSynced  BigInt?
+  job       JobRun   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, sampledAt])
 }

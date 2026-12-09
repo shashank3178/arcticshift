@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildConfiguredStreams } from './connection-config';
 
-describe('Airbyte public v1 connection stream payloads', () => {
+describe('public v1 connection stream payloads', () => {
   it('uses the combined sync mode enum expected by the public API', () => {
     expect(buildConfiguredStreams([{ name: 'orders', namespace: 'public', syncMode: 'full_refresh_append' }])).toEqual([{
       name: 'orders',

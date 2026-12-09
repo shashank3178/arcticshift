@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: Context) {
     },
   });
   return project
-    ? NextResponse.json({ project })
+    ? NextResponse.json({ project: { ...project, pipelines: project.pipelines.map(pipeline => ({ ...pipeline, jobs: pipeline.jobs.map(job => ({ ...job, bytesSynced: job.bytesSynced?.toString() ?? null, rowsSynced: job.rowsSynced?.toString() ?? null })) })) } })
     : NextResponse.json({ error: { message: 'Project not found.' } }, { status: 404 });
 }
 

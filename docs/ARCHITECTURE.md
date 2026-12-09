@@ -1,22 +1,23 @@
-# Architecture and security
+# Architecture
 
-ArcticShift is a control plane. Browser requests go to same-origin Next.js route handlers. Handlers authenticate the Auth0 session, resolve organization membership on the server, validate input, and then call Prisma and the isolated migration adapter.
+ArcticShift is a multi-tenant data integration platform. Browser requests use same-origin Next.js route handlers. Handlers authenticate the Auth0 session, resolve the selected workspace membership on the server, validate input, and then call Prisma and the isolated data-service adapter.
 
 ## Trust boundaries
 
-- Auth0 authenticates people; external migration application credentials authenticate ArcticShift to the migration API. These are independent systems.
-- Immutable Auth0 `sub` maps to PostgreSQL User.auth0Subject.
-- Organization-owned queries include the organization ID derived from the authenticated membership. Browser-supplied IDs are never authorization proof.
-- Engine client ID and secret use AES-256-GCM encryption with APP_ENCRYPTION_KEY. Plaintext is used only in the server process for token exchange.
-- The external engine is authoritative for connector execution and job state. PostgreSQL stores references and synchronized snapshots.
+- **Browser:** receives application data and submits validated user intent. Connector credentials and service client secrets are never returned to the browser.
+- **Next.js server:** enforces workspace membership and role checks, encrypts installation credentials, calls the external service and persists operational snapshots.
+- **ArcticShift PostgreSQL:** stores users, workspaces, memberships, projects, installations, integrations, pipeline metadata, job state, metric samples and audit events.
+- **External execution service:** owns connector runtime, source extraction, destination loading, stream discovery and sync execution.
+- **Source/destination systems:** retain the business data. Their content is not stored in the ArcticShift application database.
 
-## Adapter
+## Data model
 
-MigrationEngineClient owns token acquisition, expiry caching, one-time 401 refresh, timeouts, and HTTP error handling. engineFor looks up an enabled installation constrained by organization. Do not call the migration API from browser code.
+An organization is presented as a workspace. A project belongs to one workspace. An installation stores the endpoint, external workspace identifier and encrypted application credentials. Integrations refer to a source or destination resource created in that installation. A pipeline binds a source integration to a destination integration. JobRun records each sync, while JobMetricSample stores timestamped cumulative counters for historical charts.
 
-## Production considerations
+## Isolation
 
-- Auth0 and PostgreSQL are required for live operation.
-- Process-local token cache is suitable for a single instance; replace with a shared encrypted cache or supported credential provider when horizontally scaling.
-- Connector-specific forms need schema-driven rendering. The first release retrieves live definitions but does not invent a universal connector form.
-- Stream discovery and per-stream sync mode selection are mandatory before production use. Review destructive effects explicitly.
+Every application API resolves the active workspace from a server-side cookie only after validating that the signed-in user is a member. Resource queries include the workspace ID. Workspace switching validates membership before changing the cookie. Destructive actions additionally enforce roles and dependency checks.
+
+## Metrics
+
+The job adapter stores cumulative bytes and rows only when the external job API reports them. Historical samples are retained for 24 hours and the monitor renders the latest 60. Throughput is derived from successive samples and actual elapsed time. The job API does not provide a trustworthy expected total for all source rows; an in-progress percentage is therefore not fabricated.

@@ -1,6 +1,6 @@
 import { requireOrg, writers } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { engineFor } from '@/lib/airbyte/client';
+import { engineFor } from '@/lib/data-service/client';
 import { NextResponse } from 'next/server';
 
 const activeStatuses = ['PENDING', 'QUEUED', 'RUNNING'] as const;
@@ -33,7 +33,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       method: 'POST',
       body: JSON.stringify({ connectionId: pipeline.externalConnectionId, jobType: 'sync' }),
     });
-    if (!external.jobId) throw new Error('Airbyte did not return a job ID.');
+    if (!external.jobId) throw new Error('the connected service did not return a job ID.');
 
     const job = await db.jobRun.create({
       data: { organizationId: auth.org.id, pipelineId: pipeline.id, externalJobId: String(external.jobId), status: 'PENDING', jobType: 'sync' },
@@ -44,7 +44,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     });
     return NextResponse.json({ job }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Could not start Airbyte sync.';
-    return NextResponse.json({ error: { code: 'AIRBYTE_SYNC_START_FAILED', message } }, { status: 502 });
+    const message = error instanceof Error ? error.message : 'Could not start the connected service sync.';
+    return NextResponse.json({ error: { code: 'DATA_SYNC_START_FAILED', message } }, { status: 502 });
   }
 }

@@ -9,7 +9,7 @@ const modes: Record<string, string> = {
 };
 
 /**
- * Airbyte's public v1 API represents each sync mode as one enum value
+ * The public v1 API represents each sync mode as one enum value
  * (for example "full_refresh_append"), not separate syncMode and
  * destinationSyncMode properties.
  */
@@ -38,7 +38,7 @@ export function buildConfiguredStreams(streams: StreamInput[]) {
       name,
       ...(namespace ? { namespace } : {}),
       syncMode,
-      ...(syncMode.startsWith('incremental_') ? { sourceDefinedCursorField } : {}),
+      ...(syncMode.startsWith('incremental_') && sourceDefinedCursorField ? { sourceDefinedCursorField: true } : {}),
       ...(cursorField.length && !sourceDefinedCursorField ? { cursorField } : {}),
       ...(primaryKey.length && !sourceDefinedCursorField ? { primaryKey } : {}),
     };

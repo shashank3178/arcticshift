@@ -1,0 +1,1 @@
+ALTER TABLE "JobRun" ADD COLUMN "bytesSynced" BIGINT, ADD COLUMN "rowsSynced" BIGINT;

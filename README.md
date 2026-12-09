@@ -2,31 +2,156 @@
 
 # ArcticShift
 
-A multi-tenant data migration control plane built with Next.js, TypeScript, PostgreSQL, Prisma, Auth0, and a server-side public API adapter.
+**A multi-tenant data integration platform for configuring connectors, orchestrating ETL/ELT pipelines, and monitoring data movement.**
 
-## Included
+ArcticShift provides a workspace-oriented application for connecting data sources to destinations, selecting objects to replicate, scheduling syncs, and reviewing job activity. Connector execution is delegated to a separately deployed data-movement service; ArcticShift stores the project, integration, pipeline, access-control and operational metadata around that service.
 
-- Auth0-managed login/logout and protected application routes
-- PostgreSQL schema for users, organizations, memberships, projects, installations, integrations, pipelines, jobs, audit events, and notifications
-- Organization-scoped API handlers and role checks
-- AES-256-GCM encryption for per-installation API credentials
-- Server-side Airbyte public API token handling, workspace connector metadata, source/destination creation, and JSON-Schema-driven connector form rendering when a specification is available
-- Responsive ArcticShift-branded dashboard, projects, installations, integrations, pipeline and activity views
-- Local PostgreSQL development setup and grouped setup, architecture, REST API, and integration documentation under docs/
+## Capabilities
 
-## Quick start
+- Multiple isolated workspaces per user, membership roles and workspace switching.
+- Projects that group source and destination integrations and pipelines by team or business domain.
+- Hosted or self-managed data-movement installations, authenticated with API application credentials and a workspace ID.
+- Source connectors for databases, SaaS APIs, files and other supported systems, plus destination connectors for databases, warehouses, lakes and other supported systems.
+- Stream/object discovery, stream selection, sync-mode configuration, namespace and schedule settings.
+- Pipeline rename and deletion, rediscovery workflow, job history and live monitoring.
+- Auth0 authentication, workspace-scoped authorization, encrypted installation credentials and server-side API access.
 
-See [docs/SETUP.md](docs/SETUP.md). Install PostgreSQL 18 locally, create an `arcticshift` database and database user, copy `.env.example` to `.env`, set `DATABASE_URL` and the Auth0/encryption secrets, then run `npm install`, `npm run db:deploy`, and `npm run dev`.
+## Architecture and ETL/ELT flow
 
-## Live service requirements and known limitations
+    Source database / SaaS API / file system
+                    |
+                    v
+             Source connector
+                    |
+             Schema discovery
+                    |
+                    v
+            Pipeline configuration
+        (streams, modes, cursor, keys,
+          namespace and schedule)
+                    |
+                    v
+          Destination connector
+                    |
+                    v
+       Database / warehouse / data lake
 
-A live Auth0 tenant, PostgreSQL database, and external migration installation credentials are required for end-to-end use. Connector configuration forms render JSON Schema fields when a specification is present in the definition metadata; otherwise the UI provides a JSON configuration fallback. The supported Airbyte public API does not expose the legacy standard-connector specification lookup or global connector catalog, so universal schema-driven forms require an approved connector-spec registry or a decision to use deprecated APIs. No live Auth0 tenant or Airbyte credentials were supplied, so live sign-in and resource creation remain to be verified. See docs/STATUS.md for exact limitations and verification requirements. See [docs/ENGINE-API.md](docs/ENGINE-API.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/API.md](docs/API.md).
+ArcticShift is the management and orchestration layer. The external data-movement service performs extraction, loading and connector-specific execution. Creating a pipeline only creates its configuration; data moves when a sync job is run or a schedule triggers it.
+
+Supported modes depend on connector capabilities:
+- Full refresh + append reads the selected stream and appends records; repeated runs may create duplicates.
+- Full refresh + overwrite replaces the destination stream contents with the latest snapshot.
+- Incremental + append uses a cursor to read new or changed records and appends them.
+- Incremental + deduplicated history uses cursor and primary-key semantics where supported.
+
+Incremental modes require a valid cursor unless one is source-defined. Deduplicated modes require a suitable primary key. Always review overwrite behavior before running production migrations.
+
+## Technology stack
+
+| Area | Technology |
+|---|---|
+| Web | Next.js 15, React, TypeScript |
+| Styling | Tailwind CSS and ArcticShift design tokens |
+| Authentication | Auth0 |
+| Application database | PostgreSQL 18 |
+| ORM | Prisma 6 |
+| API integration | Server-side REST client |
+| Validation | Zod |
+| Tests | Vitest |
+| CI | GitHub Actions |
+
+The application database is separate from source and destination databases. It stores users, workspaces, memberships, projects, installations, integrations, pipeline definitions, job snapshots, metric samples and audit events. Source/destination data is not copied into the ArcticShift application database.
+
+## Local development
+
+### Prerequisites
+- Node.js 20 or later
+- npm
+- PostgreSQL 18
+- An Auth0 application
+- A hosted or self-managed data-movement installation and API credentials for end-to-end tests
+
+### 1. Clone and install
+
+    git clone https://github.com/shashank3178/arcticshift.git
+    cd arcticshift
+    npm install
+
+### 2. Create the application database
+
+    CREATE ROLE arcticshift LOGIN PASSWORD 'replace-with-a-strong-password';
+    CREATE DATABASE arcticshift OWNER arcticshift;
+
+### 3. Configure environment
+
+Copy .env.example to .env and configure DATABASE_URL, Auth0 settings and APP_ENCRYPTION_KEY. The encryption key must be 32 cryptographically random bytes encoded as 64 hexadecimal characters. Keep it stable across deployments: changing it without re-encrypting saved credentials prevents the application from decrypting existing installation secrets.
+
+Never commit environment files or share database passwords, API secrets or encryption keys.
+
+### 4. Migrate and start
+
+    npx prisma generate
+    npx prisma migrate deploy
+    npm run dev
+
+Open http://localhost:3000, sign in, create a workspace and follow the in-app documentation at /docs.
+
+## End-to-end setup
+
+1. Create a workspace in ArcticShift.
+2. Add an installation under Connections. Provide API application credentials and the external workspace ID.
+3. Test connectivity. This validates API access, not every connector's database login.
+4. Create a project.
+5. Add a source integration and a destination integration in the same project and external workspace.
+6. Configure connector credentials and create both resources.
+7. Create a pipeline, discover streams, select objects and configure sync modes.
+8. Create the pipeline and start its first run.
+9. Monitor job status, rows synced, bytes transferred, elapsed time and sampled throughput.
+10. Verify destination tables, schemas and row counts independently in the destination system.
+
+A hosted worker cannot connect to a database listening only on localhost on a developer's computer. Use a network-reachable database, a supported private network connection, or run the data-movement service inside the database network.
+
+## Metrics and progress
+
+The connected job API can report cumulative bytes transferred, rows synced, status, start time and duration. ArcticShift persists latest totals and timestamped samples in PostgreSQL so monitor charts survive browser refreshes. Throughput is calculated from successive cumulative samples and their actual elapsed timestamps.
+
+A reliable total expected row count is not generally available from a job status response. Therefore an exact percentage is not shown while a sync is running; the progress indicator is indeterminate until the job succeeds. Bytes transferred are a job metric, not necessarily the physical size of the entire source database. Exact database/object sizes require connector-specific metadata access or database-specific queries and privileges; no generic estimate is invented.
 
 ## Documentation
 
-- [Setup and deployment](docs/SETUP.md)
-- [Architecture and security](docs/ARCHITECTURE.md)
-- [REST API](docs/API.md)
-- [Migration API integration](docs/ENGINE-API.md)
+- In-app guide: /docs
+- Architecture: docs/ARCHITECTURE.md
+- Setup: docs/SETUP.md
+- Application REST API: docs/API.md
+- Integration API notes: docs/ENGINE-API.md
+- Reliability audit: docs/API-RELIABILITY-AUDIT.md
+- Verification status: docs/STATUS.md
 
-Brand SVGs are copied into public/ for application and favicon use. Source logo files remain in arcticshift-logos-svg/.
+## Tests and CI
+
+    npm run typecheck
+    npm test
+    npm run build
+
+GitHub Actions runs dependency installation, type checking, Prisma migration validation, tests and a production build. A green CI run does not replace testing with valid Auth0, database and connector credentials in a real deployment.
+
+## Important limitations
+
+- Connector support and configuration fields depend on the connected deployment and connector version.
+- A JSON configuration fallback may be needed when connector specification metadata is unavailable.
+- Discovery and sync duration depend on network connectivity, database permissions, data volume and connector behavior.
+- Live metrics are displayed only when the connected service returns them; unavailable fields remain unavailable rather than being estimated.
+- Deleting a pipeline removes its remote connection configuration and local job history, but does not delete data already written to a destination.
+
+
+## University and portfolio deliverables
+
+- [University project report](docs/UNIVERSITY-PROJECT-REPORT.md)
+- [Security threat model](docs/SECURITY-THREAT-MODEL.md)
+- [Verification and test plan](docs/TEST-PLAN.md)
+- [Live demonstration runbook](docs/DEMO-RUNBOOK.md)
+- [Resume and academic summary](docs/RESUME-AND-ACADEMIC-SUMMARY.md)
+- [Architecture diagrams and data model](docs/ARCHITECTURE-DIAGRAM.md)
+- [University presentation outline](docs/PROJECT-PRESENTATION.md)
+
+The initial curated connector catalogue includes PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, BigQuery, Snowflake, Redshift, Databricks, Amazon S3, Azure Blob Storage and Google Cloud Storage. The JSON examples are starter templates; always validate against the installed connector's published specification and version. Connector creation is not equivalent to a successful database login test.

@@ -1,7 +1,7 @@
 import { requireOrg } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { engineFor } from '@/lib/airbyte/client';
-import { AirbyteApiError } from '@/lib/airbyte/client';
+import { engineFor } from '@/lib/data-service/client';
+import { DataServiceApiError } from '@/lib/data-service/client';
 import { NextResponse } from 'next/server';
 
 export const maxDuration = 150;
@@ -36,7 +36,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: { message: 'Source and destination must belong to the same project.' } }, { status: 400 });
   }
   if (!source.installation.workspaceId) {
-    return NextResponse.json({ error: { message: 'The Airbyte installation needs a workspace ID.' } }, { status: 400 });
+    return NextResponse.json({ error: { message: 'The the connected service installation needs a workspace ID.' } }, { status: 400 });
   }
 
   try {
@@ -45,7 +45,7 @@ export async function GET(req: Request) {
       sourceId: source.externalResourceId,
       destinationId: destination.externalResourceId,
     });
-    // Airbyte caches stream properties by default. Only bypass that cache when
+    // the connected service caches stream properties by default. Only bypass that cache when
     // the user explicitly asks to refresh the schema.
     if (forceRefresh) query.set('ignoreCache', 'true');
 
@@ -53,16 +53,16 @@ export async function GET(req: Request) {
       `streams?${query.toString()}`,
       { signal: AbortSignal.timeout(120_000) },
     );
-    return NextResponse.json({ streams, origin: forceRefresh ? 'live-refresh' : 'airbyte-cache' });
+    return NextResponse.json({ streams, origin: forceRefresh ? 'live-refresh' : 'service-cache' });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Stream discovery failed.';
-    const status = error instanceof AirbyteApiError ? error.status : 504;
+    const status = error instanceof DataServiceApiError ? error.status : 504;
     const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     return NextResponse.json({
       error: {
-        code: timedOut ? 'AIRBYTE_DISCOVERY_TIMEOUT' : 'AIRBYTE_DISCOVERY_FAILED',
+        code: timedOut ? 'DATA_DISCOVERY_TIMEOUT' : 'DATA_DISCOVERY_FAILED',
         message: timedOut
-          ? 'Airbyte is still discovering the source schema. Retry in a moment; the request was allowed up to 120 seconds.'
+          ? 'the connected service is still discovering the source schema. Retry in a moment; the request was allowed up to 120 seconds.'
           : message,
       },
     }, { status: timedOut ? 504 : 502 });

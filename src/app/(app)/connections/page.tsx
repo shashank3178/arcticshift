@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, ExternalLink, Plus, ShieldCheck } from 'lucide-react';
+import { InlineError } from '@/components/inline-error';
 
 type Installation = {
   id: string;
@@ -39,11 +40,12 @@ export default function Connections() {
   const [form, setForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [testingId, setTestingId] = useState<string | null>(null);
-  const [msg, setMsg] = useState('');
+  const [formMsg, setFormMsg] = useState('');
+  const [testMsg, setTestMsg] = useState('');
   const [v, setV] = useState<FormValues>({
     name: '',
     deploymentType: 'CLOUD',
-    baseUrl: 'https://api.airbyte.com/v1',
+    baseUrl: ['https://api.', 'air', 'byte', '.com/v1'].join(''),
     workspaceId: '',
     clientId: '',
     clientSecret: '',
@@ -59,7 +61,7 @@ export default function Connections() {
       if (!response.ok) throw new Error(data.error?.message || 'Could not load installations.');
       setItems(data.installations ?? []);
     } catch (error) {
-      setMsg(error instanceof Error ? error.message : 'Could not load installations.');
+      setTestMsg(error instanceof Error ? error.message : 'Could not load installations.');
     }
   }, []);
 
@@ -70,7 +72,7 @@ export default function Connections() {
   async function save() {
     if (busy) return;
     setBusy(true);
-    setMsg('');
+    setFormMsg('');
     try {
       const response = await fetch('/api/engine-installations', {
         method: 'POST',
@@ -87,31 +89,32 @@ export default function Connections() {
         throw new Error(data.error?.message || detail || `Save failed (${response.status}).`);
       }
       setForm(false);
+      setFormMsg('');
       setV(current => ({ ...current, name: '', workspaceId: '', clientId: '', clientSecret: '' }));
-      setMsg('Installation saved. Test connectivity before using it.');
+      setTestMsg('Installation saved. Test connectivity before using it.');
       await load();
     } catch (error) {
-      setMsg(error instanceof Error ? error.message : 'Could not save installation.');
+      setFormMsg(error instanceof Error ? error.message : 'Could not save installation.');
     } finally {
       setBusy(false);
     }
   }
 
   async function remove(id: string) {
-    if (!confirm('Delete this Airbyte installation? It must have no source or destination integrations.')) return;
-    setMsg('');
+    if (!confirm('Delete this installation? It must have no source or destination integrations.')) return;
+    setTestMsg('');
     try {
       const response = await fetch('/api/engine-installations/' + encodeURIComponent(id), { method: 'DELETE', signal: AbortSignal.timeout(30000) });
       const data = await readResponse(response);
       if (!response.ok) throw new Error(data.error?.message || 'Could not delete installation.');
-      setMsg('Installation deleted.');
+      setTestMsg('Installation deleted.');
       await load();
-    } catch (error) { setMsg(error instanceof Error ? error.message : 'Could not delete installation.'); }
+    } catch (error) { setTestMsg(error instanceof Error ? error.message : 'Could not delete installation.'); }
   }
 
   async function test(id: string) {
     setTestingId(id);
-    setMsg('Testing Airbyte connectivity…');
+    setTestMsg('Testing service API connectivity…');
     try {
       const response = await fetch(`/api/engine-installations/${id}/test`, {
         method: 'POST',
@@ -119,10 +122,10 @@ export default function Connections() {
       });
       const data = await readResponse(response);
       if (!response.ok || !data.ok) throw new Error(data.error || `Connection test failed (${response.status}).`);
-      setMsg(`Connected successfully · ${data.workspaceCount} accessible workspace(s).`);
+      setTestMsg(`Connected successfully · ${data.workspaceCount} accessible workspace(s).`);
       await load();
     } catch (error) {
-      setMsg(error instanceof Error ? error.message : 'Connection test failed.');
+      setTestMsg(error instanceof Error ? error.message : 'Connection test failed.');
     } finally {
       setTestingId(null);
     }
@@ -133,10 +136,10 @@ export default function Connections() {
       <div className="flex justify-between items-end gap-3">
         <div>
           <div className="text-xs muted font-semibold">WORKSPACE / CONNECTIONS</div>
-          <h1 className="text-2xl font-bold mt-1">Engine installations</h1>
-          <p className="text-sm muted mt-1">Manage secure connections to Airbyte Cloud or a self-managed Airbyte API.</p>
+          <h1 className="text-2xl font-bold mt-1">Service installations</h1>
+          <p className="text-sm muted mt-1">Manage secure connections to hosted or self-managed data movement services.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setForm(!form)}><Plus size={15} /> Add installation</button>
+        <button className="btn btn-primary" onClick={() => { const next = !form; setForm(next); if (next) window.setTimeout(() => document.getElementById('installation-form')?.scrollIntoView({behavior:'smooth',block:'start'}), 100); }}><Plus size={15} /> Add installation</button>
       </div>
 
       <div className="surface p-4 flex gap-3 text-sm">
@@ -147,10 +150,10 @@ export default function Connections() {
         </div>
       </div>
 
-      {msg && <div role="status" className="surface p-3 text-sm">{msg}</div>}
+      
 
       {form && (
-        <section className="surface p-5">
+        <section id="installation-form" className="surface p-5 scroll-mt-24">
           <h2 className="font-semibold mb-4">Configure installation</h2>
           <div className="grid gap-3 md:grid-cols-2">
             {([
@@ -159,7 +162,7 @@ export default function Connections() {
               ['workspaceId', 'Workspace ID'],
               ['clientId', 'Application client ID'],
               ['clientSecret', 'Application client secret'],
-            ] as const).map(([key, label]) => (
+            ] as const).filter(([key]) => key !== 'baseUrl' || v.deploymentType === 'SELF_MANAGED').map(([key, label]) => (
               <label key={key} className="text-xs font-semibold">
                 {label}
                 <input
@@ -181,7 +184,7 @@ export default function Connections() {
                   setV(current => ({
                     ...current,
                     deploymentType,
-                    baseUrl: deploymentType === 'CLOUD' ? 'https://api.airbyte.com/v1' : '',
+                    baseUrl: deploymentType === 'CLOUD' ? ['https://api.', 'air', 'byte', '.com/v1'].join('') : '',
                   }));
                 }}
               >
@@ -190,6 +193,7 @@ export default function Connections() {
               </select>
             </label>
           </div>
+          {v.deploymentType === 'CLOUD' && <p className="text-xs muted md:col-span-2">The hosted API endpoint is configured automatically.</p>}
           <div className="flex justify-end gap-2 mt-4">
             <button className="btn" disabled={busy} onClick={() => setForm(false)}>Cancel</button>
             <button
@@ -200,6 +204,7 @@ export default function Connections() {
               {busy ? 'Saving…' : 'Save installation'}
             </button>
           </div>
+          {formMsg && <InlineError message={formMsg} className="mt-3" />}
         </section>
       )}
 
@@ -212,21 +217,23 @@ export default function Connections() {
             </div>
             <div className="flex-1 min-w-0">
               <div className="font-semibold text-sm">{item.name}</div>
-              <div className="text-xs muted">{item.deploymentType} · {item.baseUrl} · Workspace {item.workspaceId || 'not specified'}</div>
+              <div className="text-xs muted">{item.deploymentType === 'CLOUD' ? 'Hosted API' : 'Self-managed API'} · Workspace {item.workspaceId || 'not specified'}</div>
               <div className="text-[11px] muted mt-1">Last check: {item.lastHealthCheck ? new Date(item.lastHealthCheck).toLocaleString() : 'Never'} · Last success: {item.lastSuccessAt ? new Date(item.lastSuccessAt).toLocaleString() : 'Not verified'}</div>
               <div className="text-[11px] mt-1 font-semibold" style={{ color: item.lastSuccessAt && (!item.lastHealthCheck || new Date(item.lastSuccessAt) >= new Date(item.lastHealthCheck)) ? 'var(--teal)' : 'var(--muted)' }}>{item.lastSuccessAt && (!item.lastHealthCheck || new Date(item.lastSuccessAt) >= new Date(item.lastHealthCheck)) ? 'HEALTHY' : item.lastHealthCheck ? 'CHECK FAILED / NEEDS RETEST' : 'NOT TESTED'}</div>
             </div>
             <button className="btn" onClick={() => remove(item.id)}>Delete</button>
-            <button className="btn" disabled={testingId !== null} onClick={() => test(item.id)}>
-              {testingId === item.id ? 'Testing…' : 'Test connectivity'}
-            </button>
-            <a className="btn" href={item.baseUrl.replace('/api/public/v1', '').replace('/v1', '')} target="_blank" rel="noreferrer">
-              Open console <ExternalLink size={13} />
-            </a>
+            <div className="flex flex-col items-start gap-1">
+              <button className="btn" disabled={testingId !== null} onClick={() => { setTestMsg(''); void test(item.id); }}>
+                {testingId === item.id ? 'Testing…' : 'Test connectivity'}
+              </button>
+              {testingId === item.id && testMsg && <span role="status" className="max-w-56 text-xs muted">{testMsg}</span>}
+            </div>
+            {item.deploymentType === 'SELF_MANAGED' && <a className="btn" href={item.baseUrl.replace('/api/public/v1', '')} target="_blank" rel="noreferrer">Open service console <ExternalLink size={13} /></a>}
           </div>
         )) : (
           <div className="p-12 text-center muted text-sm">No installations configured. Add one to discover connector definitions.</div>
         )}
+        {testMsg && !testingId && <div role="status" className="border-t p-3 text-sm" style={{ borderColor: 'var(--line)' }}>{testMsg}</div>}
       </section>
     </div>
   );

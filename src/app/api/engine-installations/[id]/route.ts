@@ -20,7 +20,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
   await db.engineInstallation.delete({ where: { id } });
   await db.auditEvent.create({
-    data: { organizationId: auth.org.id, userId: auth.user.id, action: 'airbyte.installation.deleted', resourceType: 'EngineInstallation', resourceId: id },
+    data: { organizationId: auth.org.id, userId: auth.user.id, action: 'data-service.installation.deleted', resourceType: 'EngineInstallation', resourceId: id },
   });
   return NextResponse.json({ success: true });
 }

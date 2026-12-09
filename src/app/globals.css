@@ -12,6 +12,8 @@
   --line: #dce3ed;
   --muted: #64748b;
   --fg: #17243a;
+  --accent: #2458d3;
+  --border: #dce3ed;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; color-scheme: light; }
@@ -42,3 +44,48 @@ th, td { padding: 13px 16px; border-bottom: 1px solid var(--line); white-space: 
 .sidebar-link { display: flex; gap: 11px; align-items: center; padding: 11px; border-radius: 3px; color: var(--muted); font-size: 13px; font-weight: 600; transition: background .15s, color .15s; }
 .sidebar-link.active, .sidebar-link:hover { background: #2563eb15; color: var(--blue); }
 .metric { font-size: 27px; font-weight: 700; letter-spacing: -1px; }
+
+html, body { max-width: 100%; overflow-x: hidden; }
+main, section, article, header, aside { min-width: 0; }
+.table-wrap { max-width: 100%; overflow-x: hidden; }
+table { width: 100%; table-layout: fixed; }
+th, td { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .desktop-required { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1.25rem; background: rgba(15, 23, 42, .78); backdrop-filter: blur(8px); }
+  .desktop-required > div { max-width: 26rem; color: #17243a; }
+}
+@media (min-width: 768px) { .desktop-required { display: none; } }
+@media (max-width: 1023px) {
+  th, td { padding: 10px 12px; }
+}
+
+
+/* ArcticShift compact operations shell */
+:root { --navy: #14243b; --blue: #2458d3; --teal: #0f9f9a; --bg: #f4f7fb; }
+header[ class~="sticky" ] { min-width: 0; }
+@media (max-width: 1023px) {
+  .sidebar-link { padding: 10px; }
+}
+@media (max-width: 767px) {
+  .desktop-required { display: flex; }
+}
+
+
+/* Homepage platform ticker */
+.platform-marquee { width: 100%; overflow: hidden; }
+.platform-track { display: flex; width: max-content; align-items: center; animation: platform-marquee-scroll 34s linear infinite; }
+
+.platform-word { display: inline-flex; align-items: center; padding: 0 2.5rem; color: #ffffff; font-size: 11px; font-weight: 750; letter-spacing: .16em; white-space: nowrap; }
+
+@keyframes platform-marquee-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .platform-track { animation: none; } }
+
+.homepage-card-art { background-image: linear-gradient(rgba(15,15,20,.55),rgba(15,15,20,.72)), url('/images/arcticshift-hero-bg.jpg'); background-size: cover; background-position: center; }
+
+.homepage-how-card { background-image: linear-gradient(120deg, rgba(12,14,22,.84), rgba(12,14,22,.48)), url('https://cdn.cosmos.so/images/31e6c5c6-7d9f-4784-a5b0-460c90f63bd0?format=webp'); }
+
+
+/* Frosted glass treatment for the public homepage navigation and hero callouts */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .homepage-glass { -webkit-backdrop-filter: blur(24px) saturate(145%); backdrop-filter: blur(24px) saturate(145%); }
+}

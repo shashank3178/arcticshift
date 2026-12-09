@@ -1,0 +1,34 @@
+export type ConnectorDirection = 'SOURCE' | 'DESTINATION';
+
+export type ConnectorTemplate = {
+  id: string;
+  name: string;
+  category: 'Database' | 'Warehouse' | 'Cloud storage';
+  directions: ConnectorDirection[];
+  source?: Record<string, unknown>;
+  destination?: Record<string, unknown>;
+  note: string;
+};
+
+// These are starter examples, not substitutes for the selected connector's published
+// specification. Keep field names aligned with the upstream connector version in use.
+export const connectorTemplates: ConnectorTemplate[] = [
+  { id: 'postgres', name: 'PostgreSQL', category: 'Database', directions: ['SOURCE', 'DESTINATION'], note: 'Use a database user limited to the required schema and tables.', source: { host: '<DATABASE_HOST>', port: 5432, database: '<DATABASE_NAME>', username: '<DATABASE_USER>', password: '<DATABASE_PASSWORD>', schema: 'public', ssl_mode: { mode: 'require' }, tunnel_method: { tunnel_method: 'NO_TUNNEL' } }, destination: { host: '<DATABASE_HOST>', port: 5432, database: '<DATABASE_NAME>', username: '<DATABASE_USER>', password: '<DATABASE_PASSWORD>', schema: 'public', ssl_mode: { mode: 'require' }, tunnel_method: { tunnel_method: 'NO_TUNNEL' } } },
+  { id: 'mysql', name: 'MySQL', category: 'Database', directions: ['SOURCE', 'DESTINATION'], note: 'Grant only the required database and table privileges.', source: { host: '<DATABASE_HOST>', port: 3306, database: '<DATABASE_NAME>', username: '<DATABASE_USER>', password: '<DATABASE_PASSWORD>', ssl: true }, destination: { host: '<DATABASE_HOST>', port: 3306, database: '<DATABASE_NAME>', username: '<DATABASE_USER>', password: '<DATABASE_PASSWORD>', ssl: true } },
+  { id: 'mssql', name: 'Microsoft SQL Server', category: 'Database', directions: ['SOURCE', 'DESTINATION'], note: 'Confirm TLS and the SQL Server database/schema permissions.', source: { host: '<HOST>,<PORT>', database: '<DATABASE_NAME>', username: '<DATABASE_USER>', password: '<DATABASE_PASSWORD>', schema: 'dbo', encrypt: true }, destination: { host: '<HOST>,<PORT>', database: '<DATABASE_NAME>', username: '<DATABASE_USER>', password: '<DATABASE_PASSWORD>', schema: 'dbo', encrypt: true } },
+  { id: 'oracle', name: 'Oracle', category: 'Database', directions: ['SOURCE', 'DESTINATION'], note: 'Use the service name and a least-privilege Oracle account.', source: { host: '<HOST>', port: 1521, username: '<DATABASE_USER>', password: '<DATABASE_PASSWORD>', database: '<SERVICE_NAME>' }, destination: { host: '<HOST>', port: 1521, username: '<DATABASE_USER>', password: '<DATABASE_PASSWORD>', database: '<SERVICE_NAME>' } },
+  { id: 'mongodb', name: 'MongoDB', category: 'Database', directions: ['SOURCE', 'DESTINATION'], note: 'Use a dedicated database user and TLS-enabled connection where possible.', source: { instance_type: 'standalone', host: '<HOST>', port: 27017, database: '<DATABASE_NAME>', user: '<DATABASE_USER>', password: '<DATABASE_PASSWORD>', tls: true }, destination: { instance_type: 'standalone', host: '<HOST>', port: 27017, database: '<DATABASE_NAME>', user: '<DATABASE_USER>', password: '<DATABASE_PASSWORD>', tls: true } },
+  { id: 'bigquery', name: 'Google BigQuery', category: 'Warehouse', directions: ['SOURCE', 'DESTINATION'], note: 'The service account must have only the required project and dataset roles. credentials_json is a JSON-encoded string in connector versions that define it as a string.', source: { project_id: '<GCP_PROJECT_ID>', dataset_id: '<BIGQUERY_DATASET>', credentials_json: '<SERVICE_ACCOUNT_JSON_STRING>' }, destination: { project_id: '<GCP_PROJECT_ID>', dataset_id: '<BIGQUERY_DATASET>', dataset_location: '<DATASET_LOCATION>', credentials_json: '<SERVICE_ACCOUNT_JSON_STRING>' } },
+  { id: 'snowflake', name: 'Snowflake', category: 'Warehouse', directions: ['SOURCE', 'DESTINATION'], note: 'Use a dedicated role and warehouse with only the required database/schema grants.', source: { account: '<ACCOUNT_IDENTIFIER>', database: '<DATABASE>', warehouse: '<WAREHOUSE>', role: '<ROLE>', schema: '<SCHEMA>', username: '<USERNAME>', password: '<PASSWORD>' }, destination: { account: '<ACCOUNT_IDENTIFIER>', database: '<DATABASE>', warehouse: '<WAREHOUSE>', role: '<ROLE>', schema: '<SCHEMA>', username: '<USERNAME>', password: '<PASSWORD>' } },
+  { id: 'redshift', name: 'Amazon Redshift', category: 'Warehouse', directions: ['SOURCE', 'DESTINATION'], note: 'Restrict the IAM/database role to the target cluster and schemas.', source: { host: '<REDSHIFT_ENDPOINT>', port: 5439, database: '<DATABASE>', username: '<USERNAME>', password: '<PASSWORD>', schema: 'public' }, destination: { host: '<REDSHIFT_ENDPOINT>', port: 5439, database: '<DATABASE>', username: '<USERNAME>', password: '<PASSWORD>', schema: 'public' } },
+  { id: 'databricks', name: 'Databricks', category: 'Warehouse', directions: ['SOURCE', 'DESTINATION'], note: 'Use a scoped access token or supported service principal authentication.', source: { host: '<DATABRICKS_HOST>', http_path: '<SQL_WAREHOUSE_HTTP_PATH>', catalog: '<CATALOG>', schema: '<SCHEMA>', access_token: '<ACCESS_TOKEN>' }, destination: { host: '<DATABRICKS_HOST>', http_path: '<SQL_WAREHOUSE_HTTP_PATH>', catalog: '<CATALOG>', schema: '<SCHEMA>', access_token: '<ACCESS_TOKEN>' } },
+  { id: 's3', name: 'Amazon S3', category: 'Cloud storage', directions: ['SOURCE', 'DESTINATION'], note: 'Prefer an IAM role over long-lived access keys where supported.', source: { bucket: '<BUCKET_NAME>', aws_region: '<AWS_REGION>', access_key_id: '<ACCESS_KEY_ID>', secret_access_key: '<SECRET_ACCESS_KEY>' }, destination: { bucket: '<BUCKET_NAME>', aws_region: '<AWS_REGION>', access_key_id: '<ACCESS_KEY_ID>', secret_access_key: '<SECRET_ACCESS_KEY>' } },
+  { id: 'azure_blob_storage', name: 'Azure Blob Storage', category: 'Cloud storage', directions: ['SOURCE', 'DESTINATION'], note: 'Prefer managed identity or a scoped SAS credential where supported.', source: { azure_blob_storage_account_name: '<STORAGE_ACCOUNT>', azure_blob_storage_account_key: '<ACCOUNT_KEY>', azure_blob_storage_container_name: '<CONTAINER>' }, destination: { azure_blob_storage_account_name: '<STORAGE_ACCOUNT>', azure_blob_storage_account_key: '<ACCOUNT_KEY>', azure_blob_storage_container_name: '<CONTAINER>' } },
+  { id: 'gcs', name: 'Google Cloud Storage', category: 'Cloud storage', directions: ['SOURCE', 'DESTINATION'], note: 'Use a dedicated service account with access only to the required bucket.', source: { gcs_bucket: '<BUCKET_NAME>', service_account_json: '<SERVICE_ACCOUNT_JSON_STRING>' }, destination: { gcs_bucket: '<BUCKET_NAME>', service_account_json: '<SERVICE_ACCOUNT_JSON_STRING>' } }
+];
+
+export function getConnectorTemplate(id: string, direction: ConnectorDirection) {
+  const item = connectorTemplates.find(connector => connector.id === id && connector.directions.includes(direction));
+  if (!item) return null;
+  return direction === 'SOURCE' ? item.source ?? null : item.destination ?? null;
+}

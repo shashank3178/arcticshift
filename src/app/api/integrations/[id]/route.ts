@@ -1,6 +1,6 @@
 import { requireOrg, writers } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { engineFor } from '@/lib/airbyte/client';
+import { engineFor } from '@/lib/data-service/client';
 import { NextResponse } from 'next/server';
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -32,7 +32,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return NextResponse.json({ success: true });
   } catch (error) {
     return NextResponse.json({
-      error: { code: 'AIRBYTE_RESOURCE_DELETE_FAILED', message: error instanceof Error ? error.message : 'Could not delete the Airbyte connector.' },
+      error: { code: 'DATA_RESOURCE_DELETE_FAILED', message: error instanceof Error ? error.message : 'Could not delete the data connector.' },
     }, { status: 502 });
   }
 }
