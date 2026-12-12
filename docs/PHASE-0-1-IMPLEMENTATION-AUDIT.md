@@ -66,29 +66,32 @@
 - Authenticates using the installation's encrypted random secret (URL token for webhook providers that only accept a URL; optional header for providers supporting custom headers).
 - Limits request body size, validates JSON object payloads, redacts sensitive-key fields, and persists event payloads.
 - Uses provider event ID where present, otherwise a deterministic SHA-256 payload key. Duplicate deliveries return accepted/duplicate without creating another event.
-- This route is an event inbox, not yet a job-state projection worker. Event normalization and reconciliation remain a follow-on implementation.
+- A scheduled worker now normalizes documented success/failure notification envelopes. It prefers an explicit job ID; otherwise it correlates only when the Airbyte payload includes a connection ID and a matching active local job exists. Events without safe identifiers are recorded as ignored rather than guessed.
+- Committed counters are persisted as destination-side rows/bytes. Emitted counters are retained in the sanitized event payload but are not mislabeled as committed destination metrics.
+- The worker rejects stale notifications that predate a job or an already-persisted terminal state, and claims inbox events with a five-minute processing lease so concurrent invocations do not normally process the same event. Unmatched events remain retryable.
 
 ### Job metrics and operator behavior
 
 - Successful job detail reads now create `MetricObservation` rows for reported bytes and rows, including units, source kind, quality, and observed timestamp. Added tenant-scoped `GET /api/jobs/[id]/metrics` with metric/time filters for reading persistent observations.
-- Legacy job samples are retained indefinitely by this handler; no 24-hour deletion remains.
+- Legacy job samples are no longer deleted by the interactive job-detail handler. The scheduled retention task now removes samples older than 30 days, metric observations older than 180 days, and processed provider events older than 30 days. Unprocessed events are never removed by this policy.
 - Sampling interval increased to five seconds.
 - 405/501 endpoint failures mark job-detail read as unsupported, and subsequent polls use the local persisted snapshot rather than repeatedly calling that endpoint.
 - Activity, monitor, and pipeline-list polling reduced from one second to five seconds; list views cap refresh fan-out to the latest 10 active jobs.
 - Removed synthetic progress bars from the monitor and pipeline list, and removed zero-filled missing metric points. Rates/charts now require two valid monotonic samples.
 
-## Remaining Phase 1 / next work
+## Phase 1 completion status and boundaries
 
-1. Normalize known Airbyte webhook event types into job state and metric observations after confirming the actual payload contract for the configured Airbyte version.
-2. Add a scheduled reconciliation worker so missed webhooks can be recovered without relying on a browser being open.
-3. Add per-stream and attempt models once a supported attempt/stream-statistics payload is verified for each deployment.
-4. Add retention/rollup policy (rather than deleting raw history ad hoc) and protect large event payloads with stricter redaction/retention.
-5. Add integration tests for token refresh, capability state transitions, webhook auth/deduplication/redaction, out-of-order events, and metric persistence.
-6. Verify Prisma migration and typecheck/build in a real environment with database credentials. This repository edit session does not have the project's runtime secrets or database.
+- **Webhook projection:** implemented for the documented Airbyte success/failure notification envelope. The webhook contract exposes connection identity, success/failure, committed/emitted counters, duration, and error text; it does not guarantee a job ID. The worker never guesses across unrelated pipelines.
+- **Scheduled reconciliation:** implemented in `POST/GET /api/internal/observability/worker`. It polls active local jobs through the existing server-side API client, persists fresh counters/status, updates capability evidence, and continues to use local snapshots when the provider reports 405/501.
+- **Per-stream and attempt data:** intentionally not fabricated. Airbyte's documented notification payload does not contain attempt arrays or stream-level counters. The existing generic job-detail response has not been verified against a live Cloud and Self-Managed deployment in this environment. These capabilities remain unknown until a real response contract is captured; add typed tables only after that verification rather than storing invented semantics.
+- **Retention:** implemented as explicit bounded retention (180 days for metric observations, 30 days for legacy samples, 30 days for processed events). Unprocessed events are retained for retry. Raw events are already recursively redacted and size-limited at ingestion.
+- **Tests:** added deterministic tests for documented webhook normalization, committed/emitted counters, unknown payload behavior, large integer precision, provider lifecycle states, and timestamp parsing. CI now runs on the feature branch as well as main/PRs.
+- **Environment verification:** Prisma migration, typecheck, test suite, and build are configured in GitHub Actions. They still require the workflow to run successfully; this editing session cannot execute the project's database-backed application runtime or prove a live Airbyte instance's endpoint compatibility.
 
 ## Operational setup
 
-- Apply the new migration with `npm run db:deploy` (or `npx prisma migrate deploy`).
+- Apply migrations with `npm run db:deploy` (or `npx prisma migrate deploy`) and regenerate Prisma Client with `npm run db:generate`.
+- Set `CRON_SECRET` in the deployment environment. The included `vercel.json` invokes the worker every minute; Vercel supplies the bearer token when this environment variable is configured. For other hosts, schedule an authenticated GET or POST to `/api/internal/observability/worker` every 1–5 minutes using `Authorization: Bearer $CRON_SECRET`.
 - Regenerate Prisma Client via `npm run db:generate`.
 - For newly created installations, copy the one-time webhook URL from Connections and configure it in Airbyte's webhook notification settings.
 - Existing installations have no webhook secret until an operator uses Configure / rotate webhook in Connections. The newly generated URL and secret are shown once.
@@ -99,4 +102,4 @@
 - Webhook ingestion currently stores events; it does not yet guarantee job status updates until a consumer/worker is added.
 - A workspace read does not prove job-detail, per-stream statistics, or OpenTelemetry support.
 - A provider API response sampled every five seconds is not necessarily changing every five seconds. UI freshness must use observation timestamps.
-- No application build, Prisma migration, or live Airbyte integration test has been executed in this repository-edit session.
+- No application build, Prisma migration, GitHub Actions run result, or live Airbyte integration test has been observed from this repository-edit session.
