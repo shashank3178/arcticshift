@@ -15,18 +15,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!installation) return NextResponse.json({ error: { message: 'Installation not found or disabled.' } }, { status: 404 });
 
   const secret = randomBytes(32).toString('hex');
-  await db.engineInstallation.update({
-    where: { id },
-    data: { encryptedWebhookSecret: encrypt(secret) },
-  });
-  await db.providerCapability.upsert({
-    where: { installationId_capabilityKey: { installationId: id, capabilityKey: 'webhook_receiver' } },
-    create: { installationId: id, capabilityKey: 'webhook_receiver', status: 'AVAILABLE', details: { mechanism: 'ArcticShift authenticated webhook receiver' } },
-    update: { status: 'AVAILABLE', checkedAt: new Date(), details: { mechanism: 'ArcticShift authenticated webhook receiver' } },
-  });
-  await db.auditEvent.create({
-    data: { organizationId: auth.org.id, userId: auth.user.id, action: 'engine.webhook_secret.rotated', resourceType: 'EngineInstallation', resourceId: id },
-  });
+  const rotatedAt = new Date();
+  await db.$transaction([
+    db.engineInstallation.update({
+      where: { id },
+      data: { encryptedWebhookSecret: encrypt(secret) },
+    }),
+    db.providerCapability.upsert({
+      where: { installationId_capabilityKey: { installationId: id, capabilityKey: 'webhook_receiver' } },
+      create: { installationId: id, capabilityKey: 'webhook_receiver', status: 'AVAILABLE', checkedAt: rotatedAt, details: { mechanism: 'ArcticShift authenticated webhook receiver' } },
+      update: { status: 'AVAILABLE', checkedAt: rotatedAt, details: { mechanism: 'ArcticShift authenticated webhook receiver' } },
+    }),
+    db.auditEvent.create({
+      data: { organizationId: auth.org.id, userId: auth.user.id, action: 'engine.webhook_secret.rotated', resourceType: 'EngineInstallation', resourceId: id },
+    }),
+  ]);
 
   const url = new URL('/api/webhooks/airbyte/' + id, process.env.APP_BASE_URL || request.url);
   url.searchParams.set('token', secret);
