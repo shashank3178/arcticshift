@@ -100,6 +100,18 @@ async function runCase(name, action) {
     return details;
   } catch (error) {
     results.push({ name, status: 'failed', startedAt, error: error.message });
+    const failureReport = {
+      suite: 'ArcticShift real Airbyte production acceptance',
+      completedAt: new Date().toISOString(),
+      baseUrl: base,
+      results,
+      totals: {
+        passed: results.filter(item => item.status === 'passed').length,
+        failed: results.filter(item => item.status === 'failed').length,
+        skipped: results.filter(item => item.details?.skipped).length,
+      },
+    };
+    await writeFile('arcticshift-acceptance-report.json', JSON.stringify(failureReport, null, 2) + '\n', { mode: 0o600 });
     console.error(`FAIL ${name}: ${error.message}`);
     throw error;
   }
