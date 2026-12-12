@@ -210,7 +210,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
       });
       await tx.syncSubmission.update({
         where: { id: reservedRecord.id },
-        data: { status: 'ACCEPTED', externalJobId: String(external.jobId), acceptedAt: new Date(), lastCheckedAt: new Date(), errorSummary: null },
+        data: { status: 'ACCEPTED', externalJobId: String(external.jobId), externalJobIdVerified: true, acceptedAt: new Date(), lastCheckedAt: new Date(), errorSummary: null },
       });
       await tx.pipeline.update({ where: { id: pipeline.id }, data: { status: 'ACTIVE' } });
       await tx.auditEvent.create({
@@ -232,6 +232,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
       data: {
         status: 'UNKNOWN',
         externalJobId: String(external.jobId),
+        externalJobIdVerified: true,
         errorSummary: 'Provider returned a job ID, but local persistence failed. Reconciliation is required before another submission.',
         lastCheckedAt: new Date(),
       },
