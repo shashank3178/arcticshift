@@ -109,7 +109,7 @@
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
-  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+  transition: filter .2s ease, box-shadow .2s ease;\n  box-shadow: 0 8px 28px rgba(156, 82, 205, .24);
 }
 .asv__cta:hover {
   background: #dff7ff;
