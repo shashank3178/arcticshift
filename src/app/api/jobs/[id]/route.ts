@@ -98,19 +98,25 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
     const latestSample = await db.jobMetricSample.findFirst({ where: { jobId: job.id }, orderBy: { sampledAt: 'desc' } });
     if ((persistedBytes != null || persistedRows != null) && (!latestSample || now.getTime() - latestSample.sampledAt.getTime() >= 5_000)) {
-      await db.$transaction([
-        db.jobMetricSample.create({ data: { jobId: job.id, sampledAt: now, bytesSynced: persistedBytes, rowsSynced: persistedRows } }),
-        ...(persistedBytes == null ? [] : [db.metricObservation.create({ data: {
-          organizationId: auth.org.id, jobId: job.id, metricKey: 'bytes_synced',
-          numericValue: persistedBytes.toString(), unit: 'bytes', sourceKind: 'PROVIDER_API',
-          quality: 'OBSERVED', observedAt: now,
-        } })]),
-        ...(persistedRows == null ? [] : [db.metricObservation.create({ data: {
-          organizationId: auth.org.id, jobId: job.id, metricKey: 'rows_synced',
-          numericValue: persistedRows.toString(), unit: 'records', sourceKind: 'PROVIDER_API',
-          quality: 'OBSERVED', observedAt: now,
-        } })]),
-      ]);
+      await db.$transaction(async tx => {
+        await tx.jobMetricSample.create({
+          data: { jobId: job.id, sampledAt: now, bytesSynced: persistedBytes, rowsSynced: persistedRows },
+        });
+        if (persistedBytes != null) {
+          await tx.metricObservation.create({ data: {
+            organizationId: auth.org.id, jobId: job.id, metricKey: 'bytes_synced',
+            numericValue: persistedBytes.toString(), unit: 'bytes', sourceKind: 'PROVIDER_API',
+            quality: 'OBSERVED', observedAt: now,
+          } });
+        }
+        if (persistedRows != null) {
+          await tx.metricObservation.create({ data: {
+            organizationId: auth.org.id, jobId: job.id, metricKey: 'rows_synced',
+            numericValue: persistedRows.toString(), unit: 'records', sourceKind: 'PROVIDER_API',
+            quality: 'OBSERVED', observedAt: now,
+          } });
+        }
+      });
     }
 
     await db.providerCapability.upsert({
