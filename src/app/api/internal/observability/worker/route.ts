@@ -462,6 +462,7 @@ async function evaluateAlerts() {
     if (!rule.enabled) {
       const disabled = await db.alertIncident.updateMany({ where: { ruleId: rule.id, status: { in: ['OPEN', 'ACKNOWLEDGED'] } }, data: { status: 'RESOLVED', resolvedAt: now } });
       await db.alertRule.updateMany({ where: { id: rule.id }, data: { updatedAt: now } });
+      if (disabled.count) await db.auditEvent.create({ data: { organizationId: rule.organizationId, action: 'alert.incident.auto_resolved', resourceType: 'AlertRule', resourceId: rule.id, metadata: { count: disabled.count, reason: 'rule_disabled' } } });
       resolved += disabled.count;
       evaluated += 1;
       continue;
@@ -618,6 +619,7 @@ async function evaluateAlerts() {
       where: { ruleId: rule.id, status: { in: ['OPEN', 'ACKNOWLEDGED'] }, dedupeKey: { notIn: [...activeKeys] } },
       data: { status: 'RESOLVED', resolvedAt: now },
     });
+    if (result.count) await db.auditEvent.create({ data: { organizationId: rule.organizationId, action: 'alert.incident.auto_resolved', resourceType: 'AlertRule', resourceId: rule.id, metadata: { count: result.count, reason: 'condition_cleared' } } });
     resolved += result.count;
     await db.alertRule.updateMany({ where: { id: rule.id }, data: { updatedAt: now } });
     evaluated += 1;
