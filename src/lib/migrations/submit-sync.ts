@@ -186,7 +186,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
     throw new SyncSubmissionError(
       'The provider outcome is uncertain. ArcticShift has recorded the submission and blocked duplicate starts while it reconciles the provider job.',
       'SYNC_SUBMISSION_UNKNOWN',
-      202,
+      409,
       { submissionId: reservedRecord.id, status: 'UNKNOWN' },
     );
   }
@@ -240,7 +240,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
     throw new SyncSubmissionError(
       'The provider created a job, but ArcticShift could not finish saving its local record. The submission is preserved for recovery and duplicate starts are blocked.',
       'SYNC_ACCEPTED_RECOVERY_PENDING',
-      202,
+      409,
       { submissionId: reservedRecord.id, externalJobId: String(external.jobId), status: 'UNKNOWN' },
     );
   }
