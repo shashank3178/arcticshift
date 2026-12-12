@@ -60,7 +60,7 @@ async function persistMetric(
       sourceKind,
       quality: 'OBSERVED',
       observedAt,
-      dimensions: dimensions ?? undefined,
+      dimensions: dimensions ? dimensions as Prisma.InputJsonObject : undefined,
     },
   });
 }
