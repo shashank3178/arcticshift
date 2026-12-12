@@ -451,7 +451,7 @@ function median(values: number[]) {
 }
 
 async function evaluateAlerts() {
-  const rules = await db.alertRule.findMany({ orderBy: { updatedAt: 'asc' }, take: 250 });
+  const rules = await db.alertRule.findMany({ orderBy: { updatedAt: 'asc' }, take: 25 });
   let evaluated = 0;
   let opened = 0;
   let refreshed = 0;
@@ -469,7 +469,7 @@ async function evaluateAlerts() {
     const pipelines = await db.pipeline.findMany({
       where: { organizationId: rule.organizationId, ...(rule.pipelineId ? { id: rule.pipelineId } : {}) },
       select: { id: true, name: true },
-      take: 100,
+      take: 25,
     });
     const triggers: AlertTrigger[] = [];
 
@@ -517,7 +517,7 @@ async function evaluateAlerts() {
           startedAt: { lt: cutoff },
         },
         include: { pipeline: { select: { name: true } } },
-        take: 100,
+        take: 25,
       });
       for (const job of jobs) {
         if (rule.type === 'LONG_RUNNING') triggers.push({
@@ -619,6 +619,7 @@ async function evaluateAlerts() {
       });
       resolved += result.count;
     }
+    await db.alertRule.updateMany({ where: { id: rule.id }, data: { updatedAt: now } });
     evaluated += 1;
   }
   return { rulesEvaluated: evaluated, opened, refreshed, resolved };
