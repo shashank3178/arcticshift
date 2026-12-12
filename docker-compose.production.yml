@@ -45,8 +45,6 @@ services:
       PORT: "3000"
       HOSTNAME: 0.0.0.0
       DATABASE_URL: postgresql://${POSTGRES_USER:-arcticshift}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB:-arcticshift}?schema=public
-    ports:
-      - "127.0.0.1:${APP_PORT:-3000}:3000"
     depends_on:
       database:
         condition: service_healthy
@@ -56,6 +54,25 @@ services:
       timeout: 8s
       retries: 3
       start_period: 45s
+    networks: [private]
+    logging: *default-logging
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env.production}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.production:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
     networks: [private]
     logging: *default-logging
 
@@ -77,6 +94,10 @@ services:
 volumes:
   postgres_data:
     name: arcticshift_postgres_data
+  caddy_data:
+    name: arcticshift_caddy_data
+  caddy_config:
+    name: arcticshift_caddy_config
 
 networks:
   private:
