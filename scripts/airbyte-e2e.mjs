@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
 
 const required = [
   'ARCTICSHIFT_BASE_URL',
@@ -271,4 +272,4 @@ const summary = {
     skipped: results.filter(item => item.details?.skipped).length,
   },
 };
-console.log(JSON.stringify(summary, null, 2));
+const report = JSON.stringify(summary, null, 2);\nconsole.log(report);\nawait writeFile('arcticshift-acceptance-report.json', `${report}\\n`, { mode: 0o600 });
