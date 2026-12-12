@@ -35,6 +35,7 @@ jobs:
         with:
           node-version: 20
       - run: npm ci --no-audit --no-fund
+      - run: node --check scripts/airbyte-e2e.mjs
       - run: npm run typecheck
       - run: npx prisma migrate deploy
       - run: npm test
