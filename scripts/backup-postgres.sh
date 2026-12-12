@@ -7,7 +7,7 @@ timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 target="backups/arcticshift-${timestamp}.dump"
 compose=(docker compose --env-file .env.production -f docker-compose.production.yml)
 trap 'rm -f "$target"' ERR
-"${compose[@]}" exec -T database pg_dump -U "${POSTGRES_USER:-arcticshift}" -d "${POSTGRES_DB:-arcticshift}" -Fc --no-owner --no-acl > "$target"
+"${compose[@]}" exec -T database sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --no-owner --no-acl' > "$target"
 test -s "$target"
 chmod 600 "$target"
 "${compose[@]}" exec -T database pg_restore --list < "$target" >/dev/null
