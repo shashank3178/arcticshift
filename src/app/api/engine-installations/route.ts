@@ -75,10 +75,11 @@ export async function POST(req: Request) {
       data: { organizationId: auth.org.id, userId: auth.user.id, action: 'engine.installation.created', resourceType: 'EngineInstallation', resourceId: installation.id },
     });
 
-    const webhookUrl = new URL('/api/webhooks/airbyte/' + installation.id, req.url).toString();
+    const webhookUrl = new URL('/api/webhooks/airbyte/' + installation.id, req.url);
+    webhookUrl.searchParams.set('token', webhookSecret);
     return NextResponse.json({
       installation: { id: installation.id, name: installation.name, baseUrl: installation.baseUrl },
-      webhook: { url: webhookUrl, secret: webhookSecret, header: 'x-arcticshift-webhook-secret', note: 'Copy this secret now. It is stored encrypted and is not returned again.' },
+      webhook: { url: webhookUrl.toString(), secret: webhookSecret, header: 'x-arcticshift-webhook-secret', note: 'Configure the URL directly in the Airbyte webhook settings. The secret is embedded in the URL and also supplied separately for providers that support custom headers. Copy it now; it is stored encrypted and is not returned again.' },
     }, { status: 201 });
   } catch {
     return NextResponse.json({ error: { code: 'INSTALLATION_SAVE_FAILED', message: 'Could not save the installation. Check the server logs and database connection.' } }, { status: 500 });
