@@ -38,7 +38,16 @@ export async function persistProviderExecutionDetails(
     const attemptNumber = Number(numberValue);
     if (!Number.isSafeInteger(attemptNumber) || attemptNumber < 1) continue;
 
-    const status = parseProviderJobStatus(attempt.status) ?? 'UNKNOWN';
+    const incomingStatus = parseProviderJobStatus(attempt.status) ?? 'UNKNOWN';
+    const existingAttempt = await tx.jobAttempt.findUnique({
+      where: { jobId_attemptNumber: { jobId: job.id, attemptNumber } },
+      select: { status: true },
+    });
+    const terminalAttemptStatuses = ['SUCCEEDED', 'FAILED', 'CANCELLED', 'INCOMPLETE'];
+    const status = existingAttempt && (
+      terminalAttemptStatuses.includes(existingAttempt.status) ||
+      (existingAttempt.status !== 'UNKNOWN' && incomingStatus === 'UNKNOWN')
+    ) ? existingAttempt.status : incomingStatus;
     const startedAt = parseProviderDate(first(attempt.startedAt, attempt.startTime));
     const finishedAt = parseProviderDate(first(attempt.finishedAt, attempt.finishTime, attempt.endedAt));
     const bytes = metric(first(attempt.bytesCommitted, attempt.bytesSynced, record(attempt.stats)?.bytesCommitted));
@@ -89,7 +98,7 @@ export async function persistProviderExecutionDetails(
         // counters in BigInt attempt fields rather than overflowing a metric row.
         if (value == null || value.toString().length > 32) continue;
         const latest = await tx.streamMetricObservation.findFirst({
-          where: { jobId: job.id, attemptNumber, streamName, metricKey },
+          where: { jobId: job.id, attemptNumber, streamName, namespace, metricKey },
           orderBy: { observedAt: 'desc' },
           select: { numericValue: true, observedAt: true },
         });
