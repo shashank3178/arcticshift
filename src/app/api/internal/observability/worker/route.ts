@@ -159,7 +159,7 @@ async function processEvents() {
       const finishedAt = job.finishedAt ?? occurredAt;
       const duration = normalized.durationSeconds ?? job.duration;
 
-      await db.$transaction(async tx => {
+      const executionDetails = await db.$transaction(async tx => {
         await tx.jobRun.update({
           where: { id: job.id },
           data: {
@@ -246,9 +246,8 @@ async function reconcileJobs() {
         });
         await persistMetric(tx, job, 'bytes_synced', bytes, 'bytes', 'PROVIDER_API', observedAt);
         await persistMetric(tx, job, 'rows_synced', rows, 'records', 'PROVIDER_API', observedAt);
-        await persistProviderExecutionDetails(tx, job, remote, observedAt);
+        return persistProviderExecutionDetails(tx, job, remote, observedAt);
       });
-      const executionDetails = await db.$transaction(tx => persistProviderExecutionDetails(tx, job, remote, observedAt));
       for (const [capabilityKey, detected] of [['job_attempts', executionDetails.attempts > 0], ['stream_metrics', executionDetails.streamMetrics > 0]] as const) {
         if (!detected) continue;
         await db.providerCapability.upsert({
