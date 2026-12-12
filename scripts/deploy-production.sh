@@ -9,6 +9,8 @@ mkdir -p .deployment
 compose=(docker compose --env-file .env.production -f docker-compose.production.yml)
 previous="$(cat .deployment/last-image 2>/dev/null || true)"
 export ARCTICSHIFT_IMAGE="$release"
+echo "Ensuring PostgreSQL is running..."
+"${compose[@]}" up -d database
 echo "Creating pre-deploy database backup..."
 ./scripts/backup-postgres.sh
 echo "Pulling immutable release $release"
@@ -16,10 +18,10 @@ echo "Pulling immutable release $release"
 echo "Applying additive/forward database migrations..."
 "${compose[@]}" --profile release run --rm migrator
 echo "Starting release..."
-"${compose[@]}" up -d --no-deps app scheduler
+"${compose[@]}" up -d --no-deps app scheduler proxy
 healthy=false
 for attempt in $(seq 1 30); do
-  if curl --fail --silent --show-error http://127.0.0.1:"${APP_PORT:-3000}"/api/health >/dev/null; then healthy=true; break; fi
+  if "${compose[@]}" exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then healthy=true; break; fi
   sleep 5
 done
 if [[ "$healthy" != true ]]; then
