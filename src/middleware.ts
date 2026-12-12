@@ -5,7 +5,11 @@ import { auth0 } from '@/lib/auth0';
 export async function middleware(request: NextRequest) {
   // Provider callbacks authenticate with the per-installation webhook secret,
   // not an interactive Auth0 browser session.
-  if (request.nextUrl.pathname.startsWith('/api/webhooks/airbyte/')) {
+  if (
+    request.nextUrl.pathname.startsWith('/api/webhooks/airbyte/') ||
+    request.nextUrl.pathname === '/api/internal/observability/worker'
+  ) {
+    // Both endpoints enforce their own constant-time shared-secret authentication.
     return NextResponse.next();
   }
 
