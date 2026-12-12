@@ -37,7 +37,7 @@ export async function POST(request: Request, { params }: Context) {
   }
 
   const existing = await db.jobRun.findFirst({
-    where: { retryKey: idempotencyKey, organizationId: auth.org.id },
+    where: { requestKey: idempotencyKey, organizationId: auth.org.id },
     include: { pipeline: { select: { id: true, name: true } } },
   });
   if (existing) return NextResponse.json({ job: { ...existing, bytesSynced: existing.bytesSynced?.toString() ?? null, rowsSynced: existing.rowsSynced?.toString() ?? null }, reused: true });
@@ -59,7 +59,7 @@ export async function POST(request: Request, { params }: Context) {
     const result = await db.$transaction(async tx => {
       await tx.$queryRaw`SELECT "id" FROM "Pipeline" WHERE "id" = ${original.pipelineId} FOR UPDATE`;
       const replay = await tx.jobRun.findFirst({
-        where: { retryKey: idempotencyKey, organizationId: auth.org.id },
+        where: { requestKey: idempotencyKey, organizationId: auth.org.id },
         include: { pipeline: { select: { id: true, name: true } } },
       });
       if (replay) return { job: replay, reused: true };
@@ -88,7 +88,7 @@ export async function POST(request: Request, { params }: Context) {
           jobType: 'sync',
           attemptNumber: original.attemptNumber + 1,
           retryOfJobId: original.id,
-          retryKey: idempotencyKey,
+          requestKey: idempotencyKey,
         },
         include: { pipeline: { select: { id: true, name: true } } },
       });
