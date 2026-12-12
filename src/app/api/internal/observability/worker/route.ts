@@ -231,7 +231,7 @@ async function reconcileJobs() {
       const isTerminal = status != null && terminalStatuses.includes(status);
       const observedAt = parseProviderDate(remote.lastUpdatedAt ?? remote.updatedAt) ?? new Date();
 
-      await db.$transaction(async tx => {
+      const executionDetails = await db.$transaction(async tx => {
         await tx.jobRun.update({
           where: { id: job.id },
           data: {
