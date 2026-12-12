@@ -208,6 +208,17 @@ await runCase('persisted metric accuracy and provenance', async () => {
   };
 });
 
+await runCase('deployment health and worker access controls', async () => {
+  const health = await fetch(`${base}/api/health`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+  assert.equal(health.status, 200, 'Deployment health endpoint must return HTTP 200.');
+  const healthData = await health.json();
+  assert.equal(healthData.status, 'ok');
+  assert.equal(healthData.checks?.database, 'ok');
+  const denied = await fetch(`${base}/api/internal/observability/worker`, { method: 'POST', signal: AbortSignal.timeout(15_000) });
+  assert.equal(denied.status, 401, 'Worker endpoint must reject unauthenticated requests.');
+  return { health: healthData.checks, unauthenticatedWorkerStatus: denied.status };
+});
+
 await runCase('scheduled recovery worker authorization and execution', async () => {
   const response = await worker();
   assert.equal(response.data.ok, true);
@@ -218,9 +229,46 @@ await runCase('scheduled recovery worker authorization and execution', async () 
   };
 });
 
-console.log(JSON.stringify({
-  suite: 'ArcticShift real Airbyte acceptance',
+await runCase('destination data verification', async () => {
+  const verifyUrl = process.env.ARCTICSHIFT_DESTINATION_VERIFY_URL;
+  if (!verifyUrl) {
+    return { skipped: true, reason: 'No read-only destination verification endpoint configured.' };
+  }
+  const parsed = new URL(verifyUrl);
+  assert.equal(parsed.protocol, 'https:', 'Destination verification endpoint must use HTTPS.');
+  const response = await fetch(parsed, {
+    headers: {
+      accept: 'application/json',
+      ...(process.env.ARCTICSHIFT_DESTINATION_VERIFY_TOKEN
+        ? { authorization: `Bearer ${process.env.ARCTICSHIFT_DESTINATION_VERIFY_TOKEN}` }
+        : {}),
+    },
+    signal: AbortSignal.timeout(30_000),
+  });
+  assert.equal(response.status, 200, 'Destination verification endpoint must return HTTP 200.');
+  const data = await response.json();
+  assert.ok(data && typeof data === 'object', 'Destination verifier must return a JSON object.');
+  const rowCount = data.rowCount ?? data.rows ?? data.count;
+  assert.ok(rowCount !== undefined && rowCount !== null, 'Destination verifier must return rowCount, rows, or count.');
+  assert.ok(Number.isFinite(Number(rowCount)) && Number(rowCount) >= 0, 'Destination row count must be a non-negative number.');
+  if (process.env.ARCTICSHIFT_EXPECTED_DESTINATION_ROWS !== undefined) {
+    assert.equal(String(rowCount), process.env.ARCTICSHIFT_EXPECTED_DESTINATION_ROWS,
+      'Destination row count differs from the independently configured expected count.');
+  } else {
+    assert.ok(Number(rowCount) > 0, 'Destination verification returned zero rows; configure an exact expected count if zero is intentional.');
+  }
+  return { verified: true, rowCount: String(rowCount), verifier: parsed.origin };
+});
+
+const summary = {
+  suite: 'ArcticShift real Airbyte production acceptance',
   completedAt: new Date().toISOString(),
   baseUrl: base,
   results,
-}, null, 2));
+  totals: {
+    passed: results.filter(item => item.status === 'passed').length,
+    failed: results.filter(item => item.status === 'failed').length,
+    skipped: results.filter(item => item.details?.skipped).length,
+  },
+};
+console.log(JSON.stringify(summary, null, 2));
