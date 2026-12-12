@@ -20,8 +20,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     data: { encryptedWebhookSecret: encrypt(secret) },
   });
   await db.providerCapability.upsert({
-    where: { installationId_capabilityKey: { installationId: id, capabilityKey: 'webhook_ingest' } },
-    create: { installationId: id, capabilityKey: 'webhook_ingest', status: 'AVAILABLE', details: { mechanism: 'ArcticShift authenticated webhook receiver' } },
+    where: { installationId_capabilityKey: { installationId: id, capabilityKey: 'webhook_receiver' } },
+    create: { installationId: id, capabilityKey: 'webhook_receiver', status: 'AVAILABLE', details: { mechanism: 'ArcticShift authenticated webhook receiver' } },
     update: { status: 'AVAILABLE', checkedAt: new Date(), details: { mechanism: 'ArcticShift authenticated webhook receiver' } },
   });
   await db.auditEvent.create({
