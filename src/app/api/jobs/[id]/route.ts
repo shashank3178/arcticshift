@@ -132,8 +132,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({
       job: { ...updated, bytesSynced: updated.bytesSynced?.toString() ?? null, rowsSynced: updated.rowsSynced?.toString() ?? null, pipeline: { id: job.pipeline.id, name: job.pipeline.name } },
       metrics: { bytesSynced: persistedBytes?.toString() ?? null, rowsSynced: persistedRows?.toString() ?? null, durationSeconds: duration, startedAt: startedAt?.toISOString() ?? null },
-      origin: 'provider_api', samples, sampledAt: now.toISOString(),
-      metricQuality: { bytesSynced: bytesSynced == null ? 'NOT_REPORTED' : 'OBSERVED', rowsSynced: rowsSynced == null ? 'NOT_REPORTED' : 'OBSERVED' },
+      origin: 'provider_api', samples, sampledAt: samples[samples.length - 1]?.at ?? null,
+      metricQuality: {
+        bytesSynced: bytesSynced != null ? 'OBSERVED' : persistedBytes != null ? 'STALE' : 'NOT_REPORTED',
+        rowsSynced: rowsSynced != null ? 'OBSERVED' : persistedRows != null ? 'STALE' : 'NOT_REPORTED',
+      },
     }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error) {
     if (error instanceof DataServiceApiError && [405, 501].includes(error.status)) {
