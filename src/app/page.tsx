@@ -33,7 +33,7 @@ export default async function Home() {
 
     <ArcticShiftVortex
       className="asv--hero"
-      title={"Move data with confidence.\nFrom source to production."}
+      logoSrc="https://res.cloudinary.com/ddtqsfyj/image/upload/v1796382766/arcticshift-inverse-2048.png"
     >
       <Link
         href={workspaceHref}
