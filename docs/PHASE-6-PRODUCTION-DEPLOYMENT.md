@@ -111,7 +111,7 @@ To restore, stop app/scheduler and run `./scripts/restore-postgres.sh backups/<b
 - [ ] External uptime and host/database monitoring alert tested.
 - [ ] Encrypted off-host backup completed and restore drill passed.
 - [ ] Previous image retained; app rollback and DB restore runbooks rehearsed.
-- [ ] Phase 5 real Airbyte acceptance suite passed against the deployed environment.
+- [ ] Phase 7 production acceptance passed: destination data independently verified, worker/recovery behavior checked, and the evidence report retained.
 
 ## Current status and limitations
 
