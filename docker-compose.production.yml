@@ -23,7 +23,7 @@ services:
         max-file: "5"
 
   migrator:
-    image: ${ARCTICSHIFT_MIGRATOR_IMAGE:?Set ARCTICSHIFT_MIGRATOR_IMAGE to the matching migration image}
+    image: ${ARCTICSHIFT_MIGRATOR_IMAGE:-ghcr.io/arcticshift/not-deployed:unset-migrator}
     command: ["npx", "prisma", "migrate", "deploy"]
     restart: "no"
     environment:
@@ -36,7 +36,7 @@ services:
     profiles: ["release"]
 
   app:
-    image: ${ARCTICSHIFT_IMAGE:?Set ARCTICSHIFT_IMAGE to an immutable release image}
+    image: ${ARCTICSHIFT_IMAGE:-ghcr.io/arcticshift/not-deployed:unset}
     restart: unless-stopped
     init: true
     env_file: .env.production
