@@ -11,6 +11,6 @@ read -r -p "Type RESTORE to continue: " confirmation
 cd "$(dirname "$0")/.."
 compose=(docker compose --env-file .env.production -f docker-compose.production.yml)
 "${compose[@]}" stop app scheduler
-"${compose[@]}" exec -T database pg_restore -U "${POSTGRES_USER:-arcticshift}" -d "${POSTGRES_DB:-arcticshift}" --clean --if-exists --no-owner --no-acl < "$backup"
+"${compose[@]}" exec -T database sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --no-acl' < "$backup"
 "${compose[@]}" up -d app scheduler
 echo "Restore finished. Verify /api/health, sign-in, workspace access and migration history before reopening traffic."
