@@ -461,6 +461,7 @@ async function evaluateAlerts() {
     const now = new Date();
     if (!rule.enabled) {
       const disabled = await db.alertIncident.updateMany({ where: { ruleId: rule.id, status: { in: ['OPEN', 'ACKNOWLEDGED'] } }, data: { status: 'RESOLVED', resolvedAt: now } });
+      await db.alertRule.updateMany({ where: { id: rule.id }, data: { updatedAt: now } });
       resolved += disabled.count;
       evaluated += 1;
       continue;
@@ -549,7 +550,7 @@ async function evaluateAlerts() {
       const jobs = await db.jobRun.findMany({
         where: { organizationId: rule.organizationId, ...(rule.pipelineId ? { pipelineId: rule.pipelineId } : {}), status: { in: [...activeStatuses] } },
         include: { pipeline: { select: { name: true } } },
-        take: 100,
+        take: 25,
       });
       for (const job of jobs) {
         const samples = await db.metricObservation.findMany({
@@ -606,19 +607,11 @@ async function evaluateAlerts() {
       opened += 1;
     }
 
-    const oldIncidents = await db.alertIncident.findMany({
-      where: { ruleId: rule.id, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
-      select: { id: true, dedupeKey: true },
-      take: 500,
+    const result = await db.alertIncident.updateMany({
+      where: { ruleId: rule.id, status: { in: ['OPEN', 'ACKNOWLEDGED'] }, dedupeKey: { notIn: [...activeKeys] } },
+      data: { status: 'RESOLVED', resolvedAt: now },
     });
-    const toResolve = oldIncidents.filter(item => !activeKeys.has(item.dedupeKey));
-    if (toResolve.length) {
-      const result = await db.alertIncident.updateMany({
-        where: { id: { in: toResolve.map(item => item.id) }, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
-        data: { status: 'RESOLVED', resolvedAt: now },
-      });
-      resolved += result.count;
-    }
+    resolved += result.count;
     await db.alertRule.updateMany({ where: { id: rule.id }, data: { updatedAt: now } });
     evaluated += 1;
   }
