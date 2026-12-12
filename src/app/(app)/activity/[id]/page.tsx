@@ -6,14 +6,15 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, Activity, Database, HardDrive, Gauge, RefreshCw, AlertTriangle } from 'lucide-react';
 
 type Metrics = { bytesSynced: string | number | null; rowsSynced: string | number | null; durationSeconds: number | null; startedAt: string | null };
-type Sample = { at: number; bytes: number | null; rows: number | null };
+type Sample = { at: number; bytes: bigint | null; rows: bigint | null };
 type ApiSample = { at: string; bytes: string | number | null; rows: string | number | null };
 type Payload = { job?: any; metrics?: Metrics; origin?: string; warning?: string; sampledAt?: string; samples?: ApiSample[]; metricQuality?: Record<string, string> };
 
-function numeric(value: string | number | null | undefined): number | null {
+function counter(value: string | number | null | undefined): bigint | null {
   if (value == null) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  if (typeof value === 'string' && /^\\d+$/.test(value)) return BigInt(value);
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
+  return null;
 }
 function formatBytes(value: number | string | null | undefined) {
   if (value == null) return 'Not reported';
@@ -44,9 +45,9 @@ function formatDuration(value: number | null | undefined) {
   const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
   return h ? h + 'h ' + m + 'm ' + s + 's' : m ? m + 'm ' + s + 's' : s + 's';
 }
-function rate(current: number | null, previous: number | null, seconds: number | null) {
+function rate(current: bigint | null, previous: bigint | null, seconds: number | null) {
   if (current == null || previous == null || seconds == null || seconds <= 0 || current < previous) return null;
-  return (current - previous) / seconds;
+  return Number(current - previous) / seconds;
 }
 function Sparkline({ values, label, suffix }: { values: number[]; label: string; suffix: string }) {
   const max = Math.max(1, ...values);
@@ -84,8 +85,8 @@ export default function JobMonitorPage() {
       const history = Array.isArray(result.samples) ? result.samples as ApiSample[] : [];
       setSamples(history.map(sample => ({
         at: new Date(sample.at).getTime(),
-        bytes: numeric(sample.bytes),
-        rows: numeric(sample.rows),
+        bytes: counter(sample.bytes),
+        rows: counter(sample.rows),
       })).filter(sample => Number.isFinite(sample.at)));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Live metrics unavailable');
