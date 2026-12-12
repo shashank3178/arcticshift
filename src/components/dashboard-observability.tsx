@@ -12,6 +12,7 @@ import {
 } from "recharts";
 
 type Observation = {
+  jobId: string | null;
   metricKey: string;
   numericValue: string | null;
   unit: string | null;
