@@ -35,7 +35,7 @@ export default async function Dashboard() {
       where: { organizationId, observedAt: { gte: since }, quality: "OBSERVED", metricKey: { in: ["rows_synced", "bytes_synced"] } },
       orderBy: { observedAt: "desc" },
       take: 2000,
-      select: { metricKey: true, numericValue: true, unit: true, quality: true, sourceKind: true, observedAt: true },
+      select: { jobId: true, metricKey: true, numericValue: true, unit: true, quality: true, sourceKind: true, observedAt: true },
     }),
     db.engineInstallation.count({ where: { organizationId, enabled: true } }),
     db.engineInstallation.count({ where: { organizationId, enabled: true, lastSuccessAt: { not: null } } }),
