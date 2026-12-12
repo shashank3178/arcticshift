@@ -37,7 +37,7 @@ async function persistMetric(
   observedAt: Date,
   dimensions?: Record<string, unknown>,
 ) {
-  if (value == null) return;
+  if (value == null || value.toString().length > 32) return;
   const latest = await tx.metricObservation.findFirst({
     where: { jobId: job.id, metricKey },
     orderBy: { observedAt: 'desc' },
