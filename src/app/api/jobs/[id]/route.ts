@@ -53,6 +53,19 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!job) return NextResponse.json({ error: { code: 'JOB_NOT_FOUND', message: 'Job not found.' } }, { status: 404 });
 
   const now = new Date();
+  const capability = await db.providerCapability.findUnique({
+    where: { installationId_capabilityKey: { installationId: job.pipeline.source.installationId, capabilityKey: 'job_detail_read' } },
+    select: { status: true },
+  });
+  if (capability?.status === 'UNSUPPORTED') {
+    const samples = await readSamples(job.id);
+    return NextResponse.json({
+      job: { id: job.id, status: job.status, externalJobId: job.externalJobId, startedAt: job.startedAt, finishedAt: job.finishedAt, duration: job.duration, errorSummary: job.errorSummary, pipeline: { id: job.pipeline.id, name: job.pipeline.name } },
+      metrics: { bytesSynced: job.bytesSynced?.toString() ?? null, rowsSynced: job.rowsSynced?.toString() ?? null, durationSeconds: job.duration, startedAt: job.startedAt?.toISOString() ?? null },
+      origin: 'local_snapshot', samples,
+      warning: 'This Airbyte installation does not expose a supported job-detail endpoint. Webhook events and persisted snapshots remain available.',
+    }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
+  }
   try {
     const installationId = job.pipeline.source.installationId;
     const client = await engineFor(auth.org.id, installationId);
@@ -117,7 +130,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       metricQuality: { bytesSynced: bytesSynced == null ? 'NOT_REPORTED' : 'OBSERVED', rowsSynced: rowsSynced == null ? 'NOT_REPORTED' : 'OBSERVED' },
     }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error) {
-    if (error instanceof DataServiceApiError && [404, 405, 501].includes(error.status)) {
+    if (error instanceof DataServiceApiError && [405, 501].includes(error.status)) {
       await db.providerCapability.upsert({
         where: { installationId_capabilityKey: { installationId: job.pipeline.source.installationId, capabilityKey: 'job_detail_read' } },
         create: { installationId: job.pipeline.source.installationId, capabilityKey: 'job_detail_read', status: 'UNSUPPORTED', checkedAt: now, details: { httpStatus: error.status } },
