@@ -7,247 +7,246 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  OWNER
-  ADMIN
-  DEVELOPER
-  VIEWER
-}
-
-enum ProjectStatus {
-  ACTIVE
-  ARCHIVED
-}
-
-enum DeploymentType {
-  CLOUD
-  SELF_MANAGED
-}
-
-enum Direction {
-  SOURCE
-  DESTINATION
-}
-
-enum ResourceStatus {
-  READY
-  FAILED
-  UNKNOWN
-}
-
-enum PipelineStatus {
-  ACTIVE
-  INACTIVE
-  FAILED
-}
-
-enum JobStatus {
-  PENDING
-  QUEUED
-  RUNNING
-  SUCCEEDED
-  FAILED
-  CANCELLED
-  INCOMPLETE
-}
+enum Role { OWNER ADMIN DEVELOPER VIEWER }
+enum ProjectStatus { ACTIVE ARCHIVED }
+enum DeploymentType { CLOUD SELF_MANAGED }
+enum Direction { SOURCE DESTINATION }
+enum ResourceStatus { READY FAILED UNKNOWN }
+enum PipelineStatus { ACTIVE INACTIVE FAILED }
+enum JobStatus { PENDING QUEUED RUNNING SUCCEEDED FAILED CANCELLED INCOMPLETE }
 
 model User {
-  id          String   @id @default(cuid())
-  auth0Subject String  @unique
-  email       String
-  name        String?
-  avatarUrl   String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
+  id String @id @default(cuid())
+  auth0Subject String @unique
+  email String
+  name String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   memberships OrganizationMember[]
   auditEvents AuditEvent[]
   notifications Notification[]
 }
 
 model Organization {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
+  id String @id @default(cuid())
+  name String
+  slug String @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  members        OrganizationMember[]
-  projects       Project[]
-  installations  EngineInstallation[]
-  integrations   Integration[]
-  pipelines      Pipeline[]
-  jobs           JobRun[]
-  auditEvents    AuditEvent[]
+  members OrganizationMember[]
+  projects Project[]
+  installations EngineInstallation[]
+  integrations Integration[]
+  pipelines Pipeline[]
+  jobs JobRun[]
+  auditEvents AuditEvent[]
   notifications Notification[]
+  metricObservations MetricObservation[]
 }
 
 model OrganizationMember {
-  id             String   @id @default(cuid())
+  id String @id @default(cuid())
   organizationId String
-  userId         String
-  role           Role     @default(DEVELOPER)
-  createdAt      DateTime @default(now())
-
+  userId String
+  role Role @default(DEVELOPER)
+  createdAt DateTime @default(now())
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([organizationId, userId])
   @@index([userId])
 }
 
 model Project {
-  id             String        @id @default(cuid())
+  id String @id @default(cuid())
   organizationId String
-  name           String
-  description    String?
-  slug           String
-  status         ProjectStatus @default(ACTIVE)
-  createdBy      String?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name String
+  description String?
+  slug String
+  status ProjectStatus @default(ACTIVE)
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   integrations Integration[]
-  pipelines    Pipeline[]
-
+  pipelines Pipeline[]
   @@unique([organizationId, slug])
   @@index([organizationId, status])
 }
 
 model EngineInstallation {
-  id                 String         @id @default(cuid())
-  organizationId     String
-  name               String
-  deploymentType     DeploymentType
-  baseUrl            String
-  workspaceId        String?
-  encryptedClientId  String
+  id String @id @default(cuid())
+  organizationId String
+  name String
+  deploymentType DeploymentType
+  baseUrl String
+  workspaceId String?
+  encryptedClientId String
   encryptedClientSecret String
-  enabled            Boolean        @default(true)
-  lastHealthCheck    DateTime?
-  lastSuccessAt      DateTime?
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
-
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  encryptedWebhookSecret String?
+  enabled Boolean @default(true)
+  lastHealthCheck DateTime?
+  lastSuccessAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   integrations Integration[]
-
+  capabilities ProviderCapability[]
+  providerEvents ProviderEvent[]
   @@index([organizationId, enabled])
 }
 
+model ProviderCapability {
+  id String @id @default(cuid())
+  installationId String
+  capabilityKey String
+  status String
+  checkedAt DateTime @default(now())
+  details Json?
+  installation EngineInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  @@unique([installationId, capabilityKey])
+  @@index([installationId, status])
+}
+
+model ProviderEvent {
+  id String @id @default(cuid())
+  installationId String
+  eventKey String
+  eventType String
+  externalConnectionId String?
+  externalJobId String?
+  occurredAt DateTime?
+  receivedAt DateTime @default(now())
+  payload Json
+  processedAt DateTime?
+  processingError String?
+  installation EngineInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  @@unique([installationId, eventKey])
+  @@index([installationId, receivedAt])
+  @@index([externalJobId])
+}
+
 model Integration {
-  id                    String         @id @default(cuid())
-  organizationId        String
-  projectId             String
-  installationId        String
-  name                  String
-  connectorType         String
+  id String @id @default(cuid())
+  organizationId String
+  projectId String
+  installationId String
+  name String
+  connectorType String
   connectorDefinitionId String?
-  direction             Direction
-  externalResourceId    String
-  status                ResourceStatus @default(UNKNOWN)
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
-
-  organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  project               Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  installation          EngineInstallation @relation(fields: [installationId], references: [id], onDelete: Restrict)
-  sourcePipelines       Pipeline[]          @relation("PipelineSource")
-  destinationPipelines  Pipeline[]          @relation("PipelineDestination")
-
+  direction Direction
+  externalResourceId String
+  status ResourceStatus @default(UNKNOWN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  installation EngineInstallation @relation(fields: [installationId], references: [id], onDelete: Restrict)
+  sourcePipelines Pipeline[] @relation("PipelineSource")
+  destinationPipelines Pipeline[] @relation("PipelineDestination")
   @@index([organizationId, projectId])
   @@index([installationId, externalResourceId])
 }
 
 model Pipeline {
-  id                    String         @id @default(cuid())
-  organizationId        String
-  projectId             String
-  name                  String
-  description           String?
-  sourceIntegrationId   String
+  id String @id @default(cuid())
+  organizationId String
+  projectId String
+  name String
+  description String?
+  sourceIntegrationId String
   destinationIntegrationId String
-  externalConnectionId  String
-  configuration         Json?
-  status                PipelineStatus @default(ACTIVE)
-  schedule              Json?
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
-
+  externalConnectionId String
+  configuration Json?
+  status PipelineStatus @default(ACTIVE)
+  schedule Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  source       Integration  @relation("PipelineSource", fields: [sourceIntegrationId], references: [id], onDelete: Restrict)
-  destination  Integration  @relation("PipelineDestination", fields: [destinationIntegrationId], references: [id], onDelete: Restrict)
-  jobs         JobRun[]
-
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  source Integration @relation("PipelineSource", fields: [sourceIntegrationId], references: [id], onDelete: Restrict)
+  destination Integration @relation("PipelineDestination", fields: [destinationIntegrationId], references: [id], onDelete: Restrict)
+  jobs JobRun[]
   @@index([organizationId, projectId])
   @@index([externalConnectionId])
 }
 
 model JobRun {
-  id             String    @id @default(cuid())
+  id String @id @default(cuid())
   organizationId String
-  pipelineId     String
-  externalJobId  String
-  status         JobStatus
-  jobType        String
-  startedAt      DateTime?
-  finishedAt     DateTime?
-  duration       Int?
-  bytesSynced    BigInt?
-  rowsSynced     BigInt?
-  errorSummary   String?
-  createdAt      DateTime  @default(now())
-
+  pipelineId String
+  externalJobId String
+  status JobStatus
+  jobType String
+  startedAt DateTime?
+  finishedAt DateTime?
+  duration Int?
+  bytesSynced BigInt?
+  rowsSynced BigInt?
+  errorSummary String?
+  createdAt DateTime @default(now())
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  pipeline     Pipeline     @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
   metricSamples JobMetricSample[]
-
+  observations MetricObservation[]
   @@unique([pipelineId, externalJobId])
   @@index([organizationId, status, createdAt])
 }
 
-model AuditEvent {
-  id             String   @id @default(cuid())
+model MetricObservation {
+  id String @id @default(cuid())
   organizationId String
-  userId         String?
-  action         String
-  resourceType   String
-  resourceId     String?
-  metadata       Json?
-  ipAddress      String?
-  createdAt      DateTime @default(now())
-
+  jobId String?
+  metricKey String
+  numericValue Decimal? @db.Decimal(38, 6)
+  textValue String?
+  unit String?
+  sourceKind String
+  quality String
+  observedAt DateTime
+  ingestedAt DateTime @default(now())
+  calculationVersion String?
+  dimensions Json?
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  job JobRun? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  @@index([organizationId, metricKey, observedAt])
+  @@index([jobId, observedAt])
+}
 
+model AuditEvent {
+  id String @id @default(cuid())
+  organizationId String
+  userId String?
+  action String
+  resourceType String
+  resourceId String?
+  metadata Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
   @@index([organizationId, createdAt])
 }
 
 model Notification {
-  id             String    @id @default(cuid())
+  id String @id @default(cuid())
   organizationId String
-  userId         String
-  type           String
-  message        String
-  readAt         DateTime?
-  createdAt      DateTime  @default(now())
-
+  userId String
+  type String
+  message String
+  readAt DateTime?
+  createdAt DateTime @default(now())
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, readAt])
 }
 
-
 model JobMetricSample {
-  id        String   @id @default(cuid())
-  jobId     String
+  id String @id @default(cuid())
+  jobId String
   sampledAt DateTime @default(now())
   bytesSynced BigInt?
-  rowsSynced  BigInt?
-  job       JobRun   @relation(fields: [jobId], references: [id], onDelete: Cascade)
-
+  rowsSynced BigInt?
+  job JobRun @relation(fields: [jobId], references: [id], onDelete: Cascade)
   @@index([jobId, sampledAt])
 }
