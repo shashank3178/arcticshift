@@ -88,3 +88,8 @@ The repository CI workflow runs Prisma client generation/typecheck, deploys migr
 - A provider submission can be ambiguous if the HTTP request times out after Airbyte accepted it but before ArcticShift received the job ID. Inspect provider recent jobs before manually retrying such a case.
 - Automated browser E2E and multi-tenant database integration tests still need to be run in an environment with the required secrets and services. CI's unit/typecheck/build/migration workflow is not a substitute for those tests.
 - Production hardening still requires deployment-specific network egress policy for Self-Managed endpoints, secret rotation procedures, monitoring/alerting, backups and restore drills.
+
+
+## Phase 5 — Live acceptance harness
+
+The manually triggered `Live Airbyte acceptance` workflow and its disposable-environment requirements are documented in [Phase 5 — Real Airbyte end-to-end validation](PHASE-5-E2E-VALIDATION.md). It is intentionally separate from pull-request CI because it creates, retries and cancels real provider jobs. A successful ordinary CI run does not substitute for the live acceptance workflow or the operator-assisted recovery fault-injection drill.
