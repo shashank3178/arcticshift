@@ -239,12 +239,19 @@ model JobRun {
   bytesSynced    BigInt?
   rowsSynced     BigInt?
   errorSummary   String?
+  attemptNumber  Int       @default(1)
+  retryOfJobId   String?
+  retryKey       String?   @unique
   createdAt      DateTime  @default(now())
 
   organization  Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   pipeline      Pipeline           @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
   metricSamples JobMetricSample[]
   observations  MetricObservation[]
+  attempts      JobAttempt[]
+  streamMetrics StreamMetricObservation[]
+  retryOf       JobRun?            @relation("JobRetries", fields: [retryOfJobId], references: [id], onDelete: SetNull)
+  retries       JobRun[]           @relation("JobRetries")
 
   @@unique([pipelineId, externalJobId])
   @@index([organizationId, status, createdAt])
@@ -271,6 +278,50 @@ model MetricObservation {
 
   @@index([organizationId, metricKey, observedAt])
   @@index([jobId, observedAt])
+}
+
+model JobAttempt {
+  id                String   @id @default(cuid())
+  jobId             String
+  attemptNumber     Int
+  externalAttemptId String?
+  status            String
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  bytesSynced       BigInt?
+  rowsSynced        BigInt?
+  errorSummary      String?
+  sourceKind        String
+  observedAt        DateTime
+  metadata          Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  job JobRun @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, attemptNumber])
+  @@index([jobId, observedAt])
+}
+
+model StreamMetricObservation {
+  id             String   @id @default(cuid())
+  jobId          String
+  attemptNumber  Int?
+  streamName     String
+  namespace      String?
+  metricKey      String
+  numericValue   Decimal? @db.Decimal(38, 6)
+  unit           String?
+  sourceKind     String
+  quality        String
+  observedAt     DateTime
+  dimensions     Json?
+  createdAt      DateTime @default(now())
+
+  job JobRun @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, streamName, observedAt])
+  @@index([jobId, attemptNumber])
 }
 
 model AuditEvent {
