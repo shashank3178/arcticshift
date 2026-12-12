@@ -28,12 +28,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   if (parsed.data.outcome === 'provider_job_found') {
+    const externalJobId = parsed.data.externalJobId;
     const updated = await db.$transaction(async tx => {
       const result = await tx.syncSubmission.updateMany({
         where: { id: submission.id, organizationId: auth.org.id, status: { in: ['SUBMITTING', 'UNKNOWN'] } },
         data: {
           status: 'UNKNOWN',
-          externalJobId: parsed.data.externalJobId,
+          externalJobId,
+          externalJobIdVerified: false,
           errorSummary: 'An administrator supplied the provider job ID. Automated reconciliation will verify and attach it.',
           lastCheckedAt: new Date(),
         },
@@ -46,7 +48,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           action: 'pipeline.sync.submission_provider_job_identified',
           resourceType: 'SyncSubmission',
           resourceId: submission.id,
-          metadata: { externalJobId: parsed.data.externalJobId },
+          metadata: { externalJobId },
         },
       });
       return true;
@@ -57,7 +59,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   try {
     await db.$transaction(async tx => {
-    const result = await tx.syncSubmission.updateMany({
+      const result = await tx.syncSubmission.updateMany({
       where: { id: submission.id, organizationId: auth.org.id, status: { in: ['SUBMITTING', 'UNKNOWN'] } },
       data: {
         status: 'REJECTED',
@@ -65,8 +67,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         lastCheckedAt: new Date(),
       },
     });
-    if (!result.count) throw new Error('SYNC_SUBMISSION_NOT_RESOLVABLE');
-    await tx.auditEvent.create({
+      if (!result.count) throw new Error('SYNC_SUBMISSION_NOT_RESOLVABLE');
+      await tx.auditEvent.create({
       data: {
         organizationId: auth.org.id,
         userId: auth.user.id,
@@ -75,7 +77,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         resourceId: submission.id,
         metadata: { resolution: 'provider_job_not_created' },
       },
-    });
+      });
     });
   } catch {
     return apiError('SYNC_SUBMISSION_NOT_RESOLVABLE', 'The submission changed while it was being resolved. Refresh its status.', 409);
