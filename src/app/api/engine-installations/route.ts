@@ -75,7 +75,7 @@ export async function POST(req: Request) {
       data: { organizationId: auth.org.id, userId: auth.user.id, action: 'engine.installation.created', resourceType: 'EngineInstallation', resourceId: installation.id },
     });
 
-    const webhookUrl = new URL('/api/webhooks/airbyte/' + installation.id, req.url);
+    const webhookUrl = new URL('/api/webhooks/airbyte/' + installation.id, process.env.APP_BASE_URL || req.url);
     webhookUrl.searchParams.set('token', webhookSecret);
     return NextResponse.json({
       installation: { id: installation.id, name: installation.name, baseUrl: installation.baseUrl },
