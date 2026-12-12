@@ -8,12 +8,11 @@
   background: #030303;
   color: #f4f4f2;
   isolation: isolate;
-  cursor: grab;
+  cursor: default;
   touch-action: pan-y; /* vertical page scroll still works on touch; horizontal drags stir the vortex */
   user-select: none;
   -webkit-user-select: none;
 }
-.asv:active { cursor: grabbing; }
 
 .asv__canvas {
   position: absolute;
