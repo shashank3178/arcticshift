@@ -82,7 +82,7 @@ export default function ArcticShiftVortex({
     <section ref={containerRef} className={`asv ${className ?? ""}`} data-failed={failed || undefined}>
       <canvas ref={canvasRef} className="asv__canvas" aria-hidden="true" />
       <div className="asv__center" ref={titleRef}>
-        <h1 className="asv__title">{title}</h1>
+        {logoSrc ? (\n          <img className="asv__logo" src={logoSrc} alt="ArcticShift" draggable={false} />\n        ) : (\n          <h1 className="asv__title">{title}</h1>\n        )}
         {tagline ? <p className="asv__tagline">{tagline}</p> : null}
         {children}
       </div>
