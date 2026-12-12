@@ -321,7 +321,8 @@ async function reconcileSyncSubmissions() {
           const id = nested.id ?? nested.jobId;
           const connectionId = nested.connectionId ?? outer.connectionId;
           const started = parseProviderDate(nested.startTime ?? nested.startedAt ?? nested.createdAt);
-          if (id == null || (connectionId != null && String(connectionId) !== submission.pipeline.externalConnectionId)) return null;
+          if (id == null || connectionId == null || String(connectionId) !== submission.pipeline.externalConnectionId) return null;
+          if (nested.jobType != null && String(nested.jobType).toLowerCase() !== 'sync') return null;
           if (!started || started.getTime() < submission.createdAt.getTime() - 120_000 || started.getTime() > Date.now() + 120_000) return null;
           return { ...nested, id: String(id), startTime: nested.startTime ?? nested.startedAt ?? nested.createdAt };
         }).filter((value): value is Record<string, unknown> => value != null);
@@ -378,7 +379,7 @@ async function reconcileSyncSubmissions() {
               ...(bytes != null ? { bytesSynced: bytes } : {}),
               ...(rows != null ? { rowsSynced: rows } : {}),
               attemptNumber: submission.retryOfJobId
-                ? (await tx.jobRun.findUnique({ where: { id: submission.retryOfJobId }, select: { attemptNumber: true } }))?.attemptNumber ?? 2
+                ? ((await tx.jobRun.findUnique({ where: { id: submission.retryOfJobId }, select: { attemptNumber: true } }))?.attemptNumber ?? 1) + 1
                 : 1,
               retryOfJobId: submission.retryOfJobId,
               requestKey: submission.requestKey,
