@@ -120,6 +120,20 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     }
 
     const executionDetails = await db.$transaction(tx => persistProviderExecutionDetails(tx, job, remote, now));
+    if (executionDetails.attempts > 0) {
+      await db.providerCapability.upsert({
+        where: { installationId_capabilityKey: { installationId, capabilityKey: 'job_attempts' } },
+        create: { installationId, capabilityKey: 'job_attempts', status: 'AVAILABLE', checkedAt: now, details: { verifiedBy: 'provider job detail response' } },
+        update: { status: 'AVAILABLE', checkedAt: now, details: { verifiedBy: 'provider job detail response' } },
+      });
+    }
+    if (executionDetails.streamMetrics > 0) {
+      await db.providerCapability.upsert({
+        where: { installationId_capabilityKey: { installationId, capabilityKey: 'stream_metrics' } },
+        create: { installationId, capabilityKey: 'stream_metrics', status: 'AVAILABLE', checkedAt: now, details: { verifiedBy: 'provider attempt streamStats response' } },
+        update: { status: 'AVAILABLE', checkedAt: now, details: { verifiedBy: 'provider attempt streamStats response' } },
+      });
+    }
 
     await db.providerCapability.upsert({
       where: { installationId_capabilityKey: { installationId, capabilityKey: 'job_detail_read' } },
