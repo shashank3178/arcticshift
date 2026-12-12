@@ -2,6 +2,7 @@ import { requireOrg } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { DataServiceApiError, engineFor } from '@/lib/data-service/client';
 import { parseProviderCounter } from '@/lib/observability/airbyte';
+import { persistProviderExecutionDetails } from '@/lib/observability/provider-details';
 import { NextResponse } from 'next/server';
 
 const terminalStatuses = ['SUCCEEDED', 'FAILED', 'CANCELLED', 'INCOMPLETE'];
@@ -118,6 +119,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       });
     }
 
+    const executionDetails = await db.$transaction(tx => persistProviderExecutionDetails(tx, job, remote, now));
+
     await db.providerCapability.upsert({
       where: { installationId_capabilityKey: { installationId, capabilityKey: 'job_detail_read' } },
       create: { installationId, capabilityKey: 'job_detail_read', status: 'AVAILABLE', checkedAt: now, details: { verifiedBy: 'successful job detail read' } },
@@ -131,7 +134,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({
       job: { ...updated, bytesSynced: updated.bytesSynced?.toString() ?? null, rowsSynced: updated.rowsSynced?.toString() ?? null, pipeline: { id: job.pipeline.id, name: job.pipeline.name } },
       metrics: { bytesSynced: persistedBytes?.toString() ?? null, rowsSynced: persistedRows?.toString() ?? null, durationSeconds: duration, startedAt: startedAt?.toISOString() ?? null },
-      origin: 'provider_api', samples, sampledAt: samples[samples.length - 1]?.at ?? null,
+      origin: 'provider_api', executionDetails, samples, sampledAt: samples[samples.length - 1]?.at ?? null,
       metricQuality: {
         bytesSynced: bytesSynced != null ? 'OBSERVED' : persistedBytes != null ? 'STALE' : 'NOT_REPORTED',
         rowsSynced: rowsSynced != null ? 'OBSERVED' : persistedRows != null ? 'STALE' : 'NOT_REPORTED',
