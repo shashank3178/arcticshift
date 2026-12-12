@@ -10,6 +10,10 @@ read -r -p "Type RESTORE to continue: " confirmation
 [[ "$confirmation" == "RESTORE" ]] || { echo "Restore cancelled."; exit 1; }
 cd "$(dirname "$0")/.."
 compose=(docker compose --env-file .env.production -f docker-compose.production.yml)
+previous="$(cat .deployment/last-image 2>/dev/null || true)"
+[[ -n "$previous" ]] || { echo "No known healthy application image in .deployment/last-image." >&2; exit 2; }
+export ARCTICSHIFT_IMAGE="$previous"
+export ARCTICSHIFT_MIGRATOR_IMAGE="${previous}-migrator"
 "${compose[@]}" stop app scheduler
 "${compose[@]}" exec -T database sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --no-acl' < "$backup"
 "${compose[@]}" up -d app scheduler
