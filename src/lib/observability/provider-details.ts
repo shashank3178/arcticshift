@@ -76,7 +76,7 @@ export async function persistProviderExecutionDetails(
       const stats = record(stream.stats) ?? record(stream.streamStats) ?? stream;
       const streamName = text(first(descriptor.name, stream.streamName, stream.name), 255);
       if (!streamName) continue;
-      const namespace = text(first(descriptor.namespace, stream.namespace), 255);
+      const namespace = text(first(descriptor.namespace, descriptor.streamNamespace, stream.namespace, stream.streamNamespace), 255);
       const candidates: Array<[string, unknown, string]> = [
         ['bytes_committed', first(stats.bytesCommitted, stats.bytesSynced), 'bytes'],
         ['records_committed', first(stats.recordsCommitted, stats.rowsSynced), 'records'],
@@ -85,7 +85,9 @@ export async function persistProviderExecutionDetails(
       ];
       for (const [metricKey, rawValue, unit] of candidates) {
         const value = metric(rawValue);
-        if (value == null) continue;
+        // Decimal(38,6) supports at most 32 integer digits; retain larger exact
+        // counters in BigInt attempt fields rather than overflowing a metric row.
+        if (value == null || value.toString().length > 32) continue;
         const latest = await tx.streamMetricObservation.findFirst({
           where: { jobId: job.id, attemptNumber, streamName, metricKey },
           orderBy: { observedAt: 'desc' },
