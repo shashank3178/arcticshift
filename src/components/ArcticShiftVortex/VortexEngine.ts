@@ -33,9 +33,9 @@ interface LaneConfig {
 }
 
 const LANES: LaneConfig[] = [
-  { r: 0.99, count: 10, size: 1.3, z: 230, omega: 0.13, blur: 0.9, bright: 0.8, orbit: [9, 15] },
-  { r: 0.84, count: 9, size: 0.95, z: 0, omega: 0.17, blur: 0.3, bright: 1.0, orbit: [8, 13] },
-  { r: 0.7, count: 8, size: 0.68, z: -210, omega: 0.215, blur: 0.0, bright: 1.0, orbit: [7, 11] },
+  { r: 0.86, count: 10, size: 1.3, z: 230, omega: 0.13, blur: 0.9, bright: 0.8, orbit: [9, 15] },
+  { r: 0.73, count: 9, size: 0.95, z: 0, omega: 0.17, blur: 0.3, bright: 1.0, orbit: [8, 13] },
+  { r: 0.60, count: 8, size: 0.68, z: -210, omega: 0.215, blur: 0.0, bright: 1.0, orbit: [7, 11] },
 ];
 
 // Physics tuning
