@@ -99,7 +99,7 @@
 
 ## Explicit non-claims
 
-- Webhook ingestion currently stores events; it does not yet guarantee job status updates until a consumer/worker is added.
+- Webhook ingestion persists authenticated, deduplicated events; the scheduled worker normalizes documented success/failure notifications and reconciles active jobs. Live Airbyte delivery and provider-specific payload compatibility still require staging verification.
 - A workspace read does not prove job-detail, per-stream statistics, or OpenTelemetry support.
 - A provider API response sampled every five seconds is not necessarily changing every five seconds. UI freshness must use observation timestamps.
 - No application build, Prisma migration, GitHub Actions run result, or live Airbyte integration test has been observed from this repository-edit session.
@@ -133,3 +133,17 @@ Implemented on `feat/arcticshift-vortex-hero`.
 
 ### Verification note
 The implementation was committed through GitHub's repository API. A local dependency install, Prisma-backed typecheck, test run, browser session and live Airbyte exercise were not available in this editing session; do not treat the dashboard as runtime-verified until the project's CI/deployment environment completes those checks.
+
+
+## Phase 3–7 — Execution lifecycle and production-readiness implementation
+
+See [PRODUCTION-READINESS-IMPLEMENTATION.md](./PRODUCTION-READINESS-IMPLEMENTATION.md) for the current acceptance matrix and deployment hand-off.
+
+- Added a linked retry-run API. A retry is a new sync job against the same connection; it is not represented as an in-place provider attempt restart.
+- Added persisted provider attempt and stream metric records. They are created only from fields actually returned by a provider job-detail response; job totals are never copied onto streams.
+- Extended the tenant-scoped job metrics endpoint and monitor UI to expose attempt and stream histories and to offer retry for failed/incomplete runs.
+- Added per-installation capability promotion when attempt/stream records are observed.
+- Added a schema migration to repair missing webhook processing lease columns on databases created from the original observability migration, plus retry lineage, request idempotency and attempt/stream tables.
+- Added deterministic parser tests for provider attempt/stream payloads and for intentionally absent details.
+- The existing CI run inspected during this pass failed TypeScript checking in the dashboard observation type and did not reach migration, tests or build. The missing jobId field was corrected afterward. A passing workflow for the latest commit has not yet been observed.
+- Production deployment, live Airbyte Cloud/Self-Managed contract tests, browser E2E, multi-tenant database tests, backups/restore and monitoring configuration remain deployment acceptance tasks, not claimed as completed.
