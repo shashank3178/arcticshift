@@ -43,8 +43,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ ins
     return NextResponse.json({ error: 'Invalid webhook authentication.' }, { status: 401 });
   }
 
+  const declaredLength = Number(request.headers.get('content-length') ?? 0);
+  if (declaredLength > 256 * 1024) return NextResponse.json({ error: 'Webhook payload exceeds 256 KB.' }, { status: 413 });
   const raw = await request.text();
-  if (raw.length > 256 * 1024) return NextResponse.json({ error: 'Webhook payload exceeds 256 KB.' }, { status: 413 });
+  if (Buffer.byteLength(raw, 'utf8') > 256 * 1024) return NextResponse.json({ error: 'Webhook payload exceeds 256 KB.' }, { status: 413 });
   let payload: Record<string, unknown>;
   try {
     const parsed: unknown = JSON.parse(raw);
