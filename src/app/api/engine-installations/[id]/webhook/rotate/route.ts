@@ -28,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     data: { organizationId: auth.org.id, userId: auth.user.id, action: 'engine.webhook_secret.rotated', resourceType: 'EngineInstallation', resourceId: id },
   });
 
-  const url = new URL('/api/webhooks/airbyte/' + id, request.url);
+  const url = new URL('/api/webhooks/airbyte/' + id, process.env.APP_BASE_URL || request.url);
   url.searchParams.set('token', secret);
   return NextResponse.json({
     webhook: { url: url.toString(), secret, note: 'Configure this URL in the provider webhook settings. The previous URL is now invalid. Copy this secret now; it will not be returned again.' },
