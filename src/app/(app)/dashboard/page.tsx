@@ -1,1 +1,67 @@
-import {requireOrg} from '@/lib/auth';import {db} from '@/lib/db';import {redirect} from 'next/navigation';import Link from 'next/link';import {Activity,ArrowUpRight,Boxes,FolderKanban,Play,Plus,Workflow,Zap} from 'lucide-react';export default async function Dashboard(){const a=await requireOrg();if(a.error)redirect('/onboarding');const [projects,integrations,pipelines,jobs,successful,failed,events]=await Promise.all([db.project.count({where:{organizationId:a.org.id,status:'ACTIVE'}}),db.integration.count({where:{organizationId:a.org.id}}),db.pipeline.count({where:{organizationId:a.org.id}}),db.jobRun.findMany({where:{organizationId:a.org.id},orderBy:{createdAt:'desc'},take:7,include:{pipeline:{select:{name:true,project:{select:{name:true}}}}}}),db.jobRun.count({where:{organizationId:a.org.id,status:'SUCCEEDED'}}),db.jobRun.count({where:{organizationId:a.org.id,status:'FAILED'}}),db.auditEvent.findMany({where:{organizationId:a.org.id},orderBy:{createdAt:'desc'},take:5})]);const running=jobs.filter(j=>['RUNNING','QUEUED','PENDING'].includes(j.status)).length;const metrics=[['Projects',projects,FolderKanban],['Integrations',integrations,Boxes],['Pipelines',pipelines,Workflow],['Running jobs',running,Activity],['Succeeded',successful,Zap],['Failed',failed,Activity]] as const;return <div className='space-y-7'><div className='flex flex-wrap items-end justify-between gap-4'><div><h1 className='mt-1 text-2xl font-bold tracking-tight'>Good to see you</h1><p className='mt-1 text-sm muted'>Your migration operations at a glance.</p></div><div className='flex gap-2'><Link className='btn' href='/projects'><Plus size={15}/> New project</Link><Link className='btn btn-primary' href='/pipelines/new'><Play size={15}/> Create pipeline</Link></div></div><div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>{metrics.map(([label,value,Icon])=><div className='surface p-4' key={label}><div className='flex items-center justify-between'><span className='text-sm muted'>{label}</span><Icon size={17} className='muted'/></div><div className='metric mt-3'>{value}</div><div className='mt-1 text-[11px] muted'>Organization records</div></div>)}</div><div className='grid gap-5 xl:grid-cols-[1.5fr_1fr]'><section className='surface'><div className='flex items-center justify-between p-4'><div><h2 className='font-semibold'>Recent pipeline runs</h2><p className='text-xs muted mt-1'>Persisted job snapshots</p></div><Link href='/activity' className='text-xs font-semibold' style={{color:'var(--blue)'}}>View activity <ArrowUpRight className='inline' size={14}/></Link></div><div className='table-wrap'><table><thead><tr><th>PIPELINE</th><th>PROJECT</th><th>STATUS</th><th>CREATED</th></tr></thead><tbody>{jobs.length?jobs.map(j=><tr key={j.id}><td className='font-semibold'>{j.pipeline.name}</td><td>{j.pipeline.project.name}</td><td><span className='badge'>{j.status}</span></td><td className='muted'>{j.createdAt.toLocaleString()}</td></tr>):<tr><td colSpan={4} className='py-12 text-center muted'>No job snapshots yet.</td></tr>}</tbody></table></div></section><section className='surface p-4'><h2 className='font-semibold'>Quick start</h2><p className='text-xs muted mt-1'>Set up a migration workflow</p><div className='mt-4 space-y-2'>{[['Create a project','Group your workflows','/projects',FolderKanban],['Connect an installation','Configure API access','/connections',Zap],['Add integrations','Browse live connectors','/integrations',Boxes],['Build a pipeline','Configure a connection','/pipelines/new',Workflow]].map(([t,d,h,I]:any)=><Link key={t} href={h} className='flex items-center gap-3 rounded-lg border p-3' style={{borderColor:'var(--line)'}}><I size={18} style={{color:'var(--blue)'}}/><div className='min-w-0 flex-1'><div className='text-sm font-semibold'>{t}</div><div className='text-xs muted'>{d}</div></div><ArrowUpRight size={14} className='muted'/></Link>)}</div></section></div><section className='surface p-4'><h2 className='font-semibold'>Recent activity</h2><div className='mt-3 space-y-3'>{events.length?events.map(e=><div key={e.id} className='flex items-center gap-3 text-sm'><span className='h-2 w-2 rounded-full' style={{background:'var(--teal)'}}/><span className='flex-1'>{e.action}</span><span className='text-xs muted'>{e.createdAt.toLocaleString()}</span></div>):<p className='text-sm muted py-5'>Workspace events will appear here.</p>}</div></section></div>}
+import { requireOrg } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { redirect } from "next/navigation";
+import DashboardObservability from "@/components/dashboard-observability";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+export default async function Dashboard() {
+  const auth = await requireOrg();
+  if (auth.error) redirect("/onboarding");
+  const organizationId = auth.org.id;
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+  const [
+    projects, integrations, pipelines, totalJobs, running, succeeded, failed, cancelled,
+    jobs, observations, installations, healthy, capabilitiesAvailable, capabilitiesUnknown,
+    webhookPending, events,
+  ] = await Promise.all([
+    db.project.count({ where: { organizationId, status: "ACTIVE" } }),
+    db.integration.count({ where: { organizationId } }),
+    db.pipeline.count({ where: { organizationId } }),
+    db.jobRun.count({ where: { organizationId } }),
+    db.jobRun.count({ where: { organizationId, status: { in: ["RUNNING", "QUEUED", "PENDING"] } } }),
+    db.jobRun.count({ where: { organizationId, status: "SUCCEEDED" } }),
+    db.jobRun.count({ where: { organizationId, status: "FAILED" } }),
+    db.jobRun.count({ where: { organizationId, status: "CANCELLED" } }),
+    db.jobRun.findMany({
+      where: { organizationId },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      include: { pipeline: { select: { id: true, name: true, project: { select: { name: true } } } } },
+    }),
+    db.metricObservation.findMany({
+      where: { organizationId, observedAt: { gte: since }, quality: "OBSERVED", metricKey: { in: ["rows_synced", "bytes_synced"] } },
+      orderBy: { observedAt: "desc" },
+      take: 2000,
+      select: { metricKey: true, numericValue: true, unit: true, quality: true, sourceKind: true, observedAt: true },
+    }),
+    db.engineInstallation.count({ where: { organizationId, enabled: true } }),
+    db.engineInstallation.count({ where: { organizationId, enabled: true, lastSuccessAt: { not: null } } }),
+    db.providerCapability.count({ where: { installation: { organizationId }, status: "AVAILABLE" } }),
+    db.providerCapability.count({ where: { installation: { organizationId }, status: "UNKNOWN" } }),
+    db.providerEvent.count({ where: { installation: { organizationId }, processedAt: null } }),
+    db.auditEvent.findMany({ where: { organizationId }, orderBy: { createdAt: "desc" }, take: 6, select: { action: true, createdAt: true } }),
+  ]);
+
+  return <DashboardObservability
+    totals={{ projects, integrations, pipelines, jobs: totalJobs, running, succeeded, failed, cancelled }}
+    jobs={jobs.map(job => ({
+      ...job,
+      bytesSynced: job.bytesSynced?.toString() ?? null,
+      rowsSynced: job.rowsSynced?.toString() ?? null,
+      createdAt: job.createdAt.toISOString(),
+      startedAt: job.startedAt?.toISOString() ?? null,
+      finishedAt: job.finishedAt?.toISOString() ?? null,
+    }))}
+    observations={observations.map(item => ({
+      ...item,
+      numericValue: item.numericValue?.toString() ?? null,
+      observedAt: item.observedAt.toISOString(),
+    }))}
+    health={{ installations, healthy, capabilitiesAvailable, capabilitiesUnknown, webhookPending }}
+    activity={events.map(event => ({ action: event.action, createdAt: event.createdAt.toISOString() }))}
+    generatedAt={new Date().toISOString()}
+  />;
+}
