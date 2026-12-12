@@ -29,8 +29,6 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       saveCapability('authentication', 'AVAILABLE', { method: 'client_credentials', verified: true }),
       saveCapability('workspace_read', 'AVAILABLE', { workspaceId: installation.workspaceId, verified: true }),
       saveCapability('webhook_ingest', 'AVAILABLE', { mechanism: 'ArcticShift webhook endpoint', verified: true }),
-      saveCapability('job_detail_read', 'UNKNOWN', { reason: 'Not probed without a known job ID. A deployment type alone does not prove this endpoint is supported.' }),
-      saveCapability('otel_metrics', 'UNKNOWN', { reason: 'Edition and collector configuration are not verified by workspace access.' }),
     ]);
     await db.engineInstallation.updateMany({
       where: { id, organizationId: auth.org.id },
