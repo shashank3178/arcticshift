@@ -1,6 +1,6 @@
 import { requireOrg, writers } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { engineFor } from '@/lib/data-service/client';
+import { DataServiceApiError, engineFor } from '@/lib/data-service/client';
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 
@@ -45,8 +45,12 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       }),
     });
   } catch (error) {
+    const authenticationStatus = error instanceof DataServiceApiError
+      ? error.status === 401 ? 'FAILED' : 'AVAILABLE'
+      : 'UNKNOWN';
     await Promise.all([
-      saveCapability('authentication', 'FAILED', { message: error instanceof Error ? error.message : 'Authentication failed' }),
+      saveCapability('authentication', authenticationStatus, { message: error instanceof Error ? error.message : 'Connectivity check failed' }),
+      saveCapability('workspace_read', 'FAILED', { message: error instanceof Error ? error.message : 'Workspace access failed' }),
       db.engineInstallation.updateMany({ where: { id, organizationId: auth.org.id }, data: { lastHealthCheck: checkedAt } }),
     ]);
     return NextResponse.json({
