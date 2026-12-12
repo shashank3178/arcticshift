@@ -488,7 +488,7 @@ async function evaluateAlerts() {
       for (const pipeline of pipelines) {
         const [latestJob, latestSuccess] = await Promise.all([
           db.jobRun.findFirst({ where: { organizationId: rule.organizationId, pipelineId: pipeline.id }, orderBy: { createdAt: 'desc' }, select: { id: true, createdAt: true } }),
-          db.jobRun.findFirst({ where: { organizationId: rule.organizationId, pipelineId: pipeline.id, status: 'SUCCEEDED' }, orderBy: { finishedAt: 'desc' }, select: { id: true, finishedAt: true } }),
+          db.jobRun.findFirst({ where: { organizationId: rule.organizationId, pipelineId: pipeline.id, status: 'SUCCEEDED' }, orderBy: { finishedAt: 'desc' }, select: { id: true, finishedAt: true, createdAt: true } }),
         ]);
         if (latestJob && (!latestSuccess || (latestSuccess.finishedAt ?? latestSuccess.createdAt) < cutoff)) triggers.push({
           dedupeKey: `no-success:${rule.id}:${pipeline.id}`,
