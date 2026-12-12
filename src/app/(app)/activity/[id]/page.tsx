@@ -8,7 +8,7 @@ import { ArrowLeft, Activity, Database, HardDrive, Gauge, RefreshCw, AlertTriang
 type Metrics = { bytesSynced: string | number | null; rowsSynced: string | number | null; durationSeconds: number | null; startedAt: string | null };
 type Sample = { at: number; bytes: bigint | null; rows: bigint | null };
 type ApiSample = { at: string; bytes: string | number | null; rows: string | number | null };
-type Payload = { job?: any; metrics?: Metrics; origin?: string; warning?: string; sampledAt?: string; samples?: ApiSample[]; metricQuality?: Record<string, string> };
+type Payload = { job?: any; metrics?: Metrics; origin?: string; warning?: string; sampledAt?: string | null; samples?: ApiSample[]; metricQuality?: Record<string, string> };
 
 function counter(value: string | number | null | undefined): bigint | null {
   if (value == null) return null;
