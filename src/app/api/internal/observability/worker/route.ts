@@ -296,7 +296,7 @@ async function reconcileSyncSubmissions() {
       pipeline: { include: { source: { select: { installationId: true } } } },
     },
     orderBy: { createdAt: 'asc' },
-    take: 50,
+    take: 5,
   });
   let checked = 0;
   let recovered = 0;
@@ -308,10 +308,11 @@ async function reconcileSyncSubmissions() {
       let remoteJob: Record<string, unknown> | null = null;
 
       if (submission.externalJobId) {
-        remoteJob = await client.request<Record<string, unknown>>(`jobs/${encodeURIComponent(submission.externalJobId)}`);
+        remoteJob = await client.request<Record<string, unknown>>(`jobs/${encodeURIComponent(submission.externalJobId)}`, { signal: AbortSignal.timeout(8_000) });
       } else {
         const response = await client.request<{ data?: unknown[]; jobs?: unknown[] }>(
-          `jobs?connectionId=${encodeURIComponent(submission.pipeline.externalConnectionId)}&jobType=sync&limit=50&orderBy=createdAt%7CDESC`,
+          `jobs?connectionId=${encodeURIComponent(submission.pipeline.externalConnectionId)}&jobType=sync&limit=100&orderBy=createdAt%7CDESC`,
+          { signal: AbortSignal.timeout(8_000) },
         );
         const listedJobs = Array.isArray(response.data) ? response.data : Array.isArray(response.jobs) ? response.jobs : [];
         const candidates = listedJobs.map(value => {
