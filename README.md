@@ -117,6 +117,28 @@ The connected job API can report cumulative bytes transferred, rows synced, stat
 
 A reliable total expected row count is not generally available from a job status response. Therefore an exact percentage is not shown while a sync is running; the progress indicator is indeterminate until the job succeeds. Bytes transferred are a job metric, not necessarily the physical size of the entire source database. Exact database/object sizes require connector-specific metadata access or database-specific queries and privileges; no generic estimate is invented.
 
+
+## Durable sync submission reliability
+
+Every manual run and retry first creates a durable, organization-scoped `SyncSubmission` reservation in PostgreSQL while holding a pipeline row lock. The provider call happens only after that reservation commits; the database transaction is not held open during network I/O.
+
+Submission states:
+- `SUBMITTING`: reservation committed and provider submission is in progress (or the process stopped before recording its outcome).
+- `ACCEPTED`: provider job ID and local `JobRun` are durably linked.
+- `REJECTED`: provider definitively rejected the request, or an administrator verified that no provider job was created.
+- `UNKNOWN`: timeout, network failure, missing provider job ID, or post-acceptance persistence failure left the outcome ambiguous.
+
+A pipeline cannot receive another sync while a `SUBMITTING` or `UNKNOWN` reservation exists. Reusing the same organization-scoped idempotency key returns the accepted job or the unresolved state; it never repeats the provider POST. A partial unique PostgreSQL index provides a second guard against multiple unresolved reservations for one pipeline.
+
+The scheduled observability worker reconciles stale reservations. If a provider job ID was received, it reads that job; otherwise it queries the provider's connection-scoped job list and recovers only a single uniquely matching job with an explicit matching connection ID and a compatible creation time. Zero or multiple matches remain `UNKNOWN`; ArcticShift deliberately does not guess or automatically resubmit.
+
+- Read a reservation: `GET /api/sync-submissions/{submissionId}` (workspace-scoped).
+- Administrator recovery: `POST /api/sync-submissions/{submissionId}/resolve` (OWNER/ADMIN only).
+  - Supply `{"outcome":"provider_job_found","externalJobId":"..."}` when the provider console identifies the job; the worker verifies the job's connection before attaching it.
+  - Supply `{"outcome":"provider_job_not_created","confirmation":"I_VERIFIED_NO_PROVIDER_JOB_EXISTS"}` only after checking the provider console. This audited action releases the pipeline reservation so a new request with a new idempotency key can be made.
+
+A timeout is never treated as proof that the provider rejected the request. A manual clear is an explicit administrator attestation, not an automatic retry. The worker schedule and `CRON_SECRET` must be active for automated recovery.
+
 ## Production deployment
 
 ArcticShift ships a standalone Next.js container and a separate one-shot Prisma migration target. This keeps schema changes out of application startup and lets a release pipeline fail before switching traffic if migrations fail.
