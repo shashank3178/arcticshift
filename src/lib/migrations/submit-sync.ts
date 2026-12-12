@@ -6,6 +6,10 @@ import { engineFor, DataServiceApiError } from '@/lib/data-service/client';
 const activeStatuses = ['PENDING', 'QUEUED', 'RUNNING'] as const;
 const unresolvedStatuses = ['SUBMITTING', 'UNKNOWN'] as const;
 
+export function isDefiniteSubmissionRejection(error: unknown) {
+  return error instanceof DataServiceApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+}
+
 export class SyncSubmissionError extends Error {
   constructor(
     message: string,
@@ -166,7 +170,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
       throw new Error('The provider response did not include a job identifier.');
     }
   } catch (error) {
-    const definiteRejection = error instanceof DataServiceApiError && error.status >= 400 && error.status < 500;
+    const definiteRejection = isDefiniteSubmissionRejection(error);
     const summary = (error instanceof Error ? error.message : 'Unknown provider submission error').slice(0, 1000);
     await db.syncSubmission.updateMany({
       where: { id: reservedRecord.id, status: 'SUBMITTING' },
