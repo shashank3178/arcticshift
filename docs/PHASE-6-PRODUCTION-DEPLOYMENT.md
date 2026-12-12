@@ -88,7 +88,7 @@ Run `./scripts/backup-postgres.sh` daily from host cron/systemd timer. Example r
 15 2 * * * cd /opt/arcticshift && ./scripts/backup-postgres.sh >> /var/log/arcticshift-backup.log 2>&1
 ```
 
-Backups are custom-format dumps, checksummed, mode 0600 and retained locally for 14 days by default. This is not sufficient disaster recovery by itself: copy backups off-host to encrypted object storage with restricted access and lifecycle policy, and separately back up `APP_ENCRYPTION_KEY`. Test restores at least quarterly in an isolated database. A backup is only considered valid after checksum and restore verification.
+Backups are custom-format dumps, checksummed, mode 0600 and retained locally for 14 days by default. For automated off-host replication, install and configure `rclone` for the deployment account, create a dedicated `crypt` remote backed by restricted object storage, and set `BACKUP_REMOTE` to that remote path in `.env.production` (for example `arcticshift-crypt:production`). The backup script uploads both the dump and checksum after validating the local archive. Apply object-store versioning/lifecycle and access controls; separately back up `APP_ENCRYPTION_KEY`. Test restores at least quarterly in an isolated database. A backup is only considered valid after checksum and restore verification.
 
 To restore, stop app/scheduler and run `./scripts/restore-postgres.sh backups/<backup>.dump`. The script verifies its checksum and requires typing `RESTORE`; it replaces the current database. Verify health, authentication, tenant data, encrypted credential decryption and migration history before reopening traffic.
 
