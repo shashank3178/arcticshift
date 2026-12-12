@@ -595,6 +595,15 @@ async function evaluateAlerts() {
           context: trigger.context as Prisma.InputJsonObject | undefined,
         },
       });
+      await db.auditEvent.create({
+        data: {
+          organizationId: rule.organizationId,
+          action: existing ? 'alert.incident.reopened' : 'alert.incident.opened',
+          resourceType: 'AlertIncident',
+          resourceId: incident.id,
+          metadata: { ruleId: rule.id, ruleType: rule.type, severity: rule.severity },
+        },
+      });
       const members = await db.organizationMember.findMany({ where: { organizationId: rule.organizationId }, select: { userId: true } });
       if (members.length) await db.notification.createMany({
         data: members.map(member => ({
