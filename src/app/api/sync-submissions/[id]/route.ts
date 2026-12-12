@@ -20,6 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       status: true,
       kind: true,
       externalJobId: true,
+      externalJobIdVerified: true,
       errorSummary: true,
       lastCheckedAt: true,
       acceptedAt: true,
