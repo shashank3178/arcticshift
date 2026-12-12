@@ -59,7 +59,11 @@ export default function AlertsPage() {
     } finally { setLoading(false); }
   }, [status]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void load(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
 
   async function createRule(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError('');
