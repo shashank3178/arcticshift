@@ -234,3 +234,8 @@ The initial curated connector catalogue includes PostgreSQL, MySQL, SQL Server, 
 - [Phase 3 — Durable sync submission reliability](docs/PHASE-3-SUBMISSION-RELIABILITY.md)
 - [Phase 4 — Alerts and migration intelligence](docs/PHASE-4-ALERTS-INTELLIGENCE.md)
 - [Phase 5 — Real Airbyte end-to-end validation](docs/PHASE-5-E2E-VALIDATION.md)
+
+
+## Production deployment
+
+The production Docker Compose stack, automatic HTTPS reverse proxy, immutable-image deployment workflow, database migrations, scheduled observability worker, backups, restore and rollback runbooks are documented in [Phase 6 — Production deployment](docs/PHASE-6-PRODUCTION-DEPLOYMENT.md). Provision the host and configure production secrets before triggering the protected deployment workflow.
