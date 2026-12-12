@@ -9,6 +9,7 @@ import {
   parseProviderJobStatus,
 } from '@/lib/observability/airbyte';
 import { persistProviderExecutionDetails } from '@/lib/observability/provider-details';
+import { detectThroughputRegression } from '@/lib/alerts/throughput';
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -450,7 +451,7 @@ function median(values: number[]) {
 }
 
 async function evaluateAlerts() {
-  const rules = await db.alertRule.findMany({ where: { enabled: true }, take: 250 });
+  const rules = await db.alertRule.findMany({ orderBy: { updatedAt: 'asc' }, take: 250 });
   let evaluated = 0;
   let opened = 0;
   let refreshed = 0;
@@ -458,6 +459,12 @@ async function evaluateAlerts() {
 
   for (const rule of rules) {
     const now = new Date();
+    if (!rule.enabled) {
+      const disabled = await db.alertIncident.updateMany({ where: { ruleId: rule.id, status: { in: ['OPEN', 'ACKNOWLEDGED'] } }, data: { status: 'RESOLVED', resolvedAt: now } });
+      resolved += disabled.count;
+      evaluated += 1;
+      continue;
+    }
     const cutoff = new Date(now.getTime() - Math.max(1, rule.windowMinutes) * 60_000);
     const pipelines = await db.pipeline.findMany({
       where: { organizationId: rule.organizationId, ...(rule.pipelineId ? { id: rule.pipelineId } : {}) },
@@ -550,23 +557,16 @@ async function evaluateAlerts() {
           orderBy: { observedAt: 'desc' }, take: 8,
           select: { numericValue: true, observedAt: true },
         });
-        const chronological = samples.reverse().map(sample => ({ value: Number(sample.numericValue), time: sample.observedAt.getTime() }));
-        const rates: number[] = [];
-        for (let index = 1; index < chronological.length; index += 1) {
-          const elapsed = (chronological[index].time - chronological[index - 1].time) / 1000;
-          const delta = chronological[index].value - chronological[index - 1].value;
-          if (elapsed > 0 && delta >= 0 && Number.isFinite(delta / elapsed)) rates.push(delta / elapsed);
-        }
-        if (rates.length < 4) continue;
-        const baseline = median(rates.slice(0, -1));
-        const latestRate = rates[rates.length - 1];
-        const dropPercent = baseline > 0 ? (1 - latestRate / baseline) * 100 : 0;
-        if (baseline > 0 && dropPercent >= rule.threshold) triggers.push({
+        const regression = detectThroughputRegression(
+          samples.map(sample => ({ value: sample.numericValue?.toString() ?? '', observedAt: sample.observedAt })),
+          rule.threshold,
+        );
+        if (regression) triggers.push({
           dedupeKey: `throughput-regression:${rule.id}:${job.id}`,
           pipelineId: job.pipelineId, jobId: job.id,
           title: `Migration throughput regressed: ${job.pipeline.name}`,
-          description: `Observed byte throughput is ${Math.round(dropPercent)}% below the recent baseline.`,
-          context: { baselineBytesPerSecond: baseline, latestBytesPerSecond: latestRate, dropPercent: Math.round(dropPercent), baselineIntervals: rates.length - 1 },
+          description: `Observed byte throughput is ${Math.round(regression.dropPercent)}% below the recent baseline.`,
+          context: { ...regression, dropPercent: Math.round(regression.dropPercent) },
         });
       }
     }
