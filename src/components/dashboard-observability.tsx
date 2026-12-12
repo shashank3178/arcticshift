@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Activity, ArrowDownRight, ArrowUpRight, Boxes, CheckCircle2, Clock3,
-  Database, RefreshCw, Workflow, XCircle, Zap,
+  Activity, ArrowUpRight, Boxes, CheckCircle2, Clock3,
+  Database, RefreshCw, Workflow, Zap,
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -73,20 +73,30 @@ export default function DashboardObservability({ totals, jobs, observations, hea
     return observations.filter(item => new Date(item.observedAt).getTime() >= cutoff && item.quality === "OBSERVED");
   }, [observations, range]);
   const chartData = useMemo(() => {
-    const points = new Map<string, { label: string; rows?: number; bytes?: number }>();
+    // Each provider sample is cumulative per job. Keep the latest sample per job
+    // and metric in each time bucket before aggregating jobs; never sum samples.
+    const buckets = new Map<string, Map<string, { metricKey: string; value: number }>>();
     for (const item of filtered) {
+      if (!item.jobId || item.numericValue == null) continue;
       const date = new Date(item.observedAt);
       const key = range === "24h"
         ? new Date(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours()).toISOString()
         : new Date(date.getFullYear(), date.getMonth(), date.getDate()).toISOString();
-      const point = points.get(key) ?? { label: shortDate(key) };
-      const value = item.numericValue == null ? NaN : Number(item.numericValue);
+      const value = Number(item.numericValue);
       if (!Number.isFinite(value)) continue;
-      if (item.metricKey === "rows_synced") point.rows = (point.rows ?? 0) + value;
-      if (item.metricKey === "bytes_synced") point.bytes = (point.bytes ?? 0) + value;
-      points.set(key, point);
+      const bucket = buckets.get(key) ?? new Map<string, { metricKey: string; value: number }>();
+      const sampleKey = `${item.jobId}:${item.metricKey}`;
+      if (!bucket.has(sampleKey)) bucket.set(sampleKey, { metricKey: item.metricKey, value });
+      buckets.set(key, bucket);
     }
-    return [...points.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, value]) => value);
+    return [...buckets.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, samples]) => {
+      const point: { label: string; rows?: number; bytes?: number } = { label: shortDate(key) };
+      for (const sample of samples.values()) {
+        if (sample.metricKey === "rows_synced") point.rows = (point.rows ?? 0) + sample.value;
+        if (sample.metricKey === "bytes_synced") point.bytes = (point.bytes ?? 0) + sample.value;
+      }
+      return point;
+    });
   }, [filtered, range]);
   const latestObservation = observations.reduce<string | null>((latest, item) => !latest || item.observedAt > latest ? item.observedAt : latest, null);
   const kpis = [
@@ -125,7 +135,7 @@ export default function DashboardObservability({ totals, jobs, observations, hea
       <section className="surface min-w-0"><div className="flex justify-between items-center p-4"><div><h2 className="font-semibold">Recent migration runs</h2><p className="text-xs muted mt-1">Latest persisted provider and webhook state</p></div><Link href="/activity" className="text-xs font-semibold" style={{color:"var(--blue)"}}>Activity <ArrowUpRight size={13} className="inline"/></Link></div><div className="table-wrap"><table><thead><tr><th>PIPELINE / PROJECT</th><th>STATUS</th><th>RECORDS</th><th>TRANSFERRED</th><th>STARTED</th></tr></thead><tbody>{jobs.length ? jobs.slice(0,8).map(job=><tr key={job.id}><td><Link href={`/activity/${job.id}`} className="font-semibold hover:underline">{job.pipeline.name}</Link><div className="text-[11px] muted">{job.pipeline.project.name}</div></td><td><span className={`badge ${statusTone(job.status)}`}>{job.status}</span></td><td className="text-xs">{formatRows(job.rowsSynced)}</td><td className="text-xs">{formatBytes(job.bytesSynced)}</td><td className="text-xs muted">{job.startedAt ? new Date(job.startedAt).toLocaleString() : new Date(job.createdAt).toLocaleString()}</td></tr>) : <tr><td colSpan={5} className="py-10 text-center muted">No migration runs yet. Create a pipeline and start a sync to see activity.</td></tr>}</tbody></table></div></section>
 
       <section className="surface p-4"><div className="flex items-center justify-between"><div><h2 className="font-semibold">Connection observability</h2><p className="text-xs muted mt-1">Installation health and detected provider capabilities.</p></div><Boxes size={17} className="muted"/></div>
-        <div className="grid grid-cols-2 gap-2 mt-4"><div className="rounded p-3" style={{background:"var(--bg)"}}><div className="text-xs muted">Installations</div><div className="text-xl font-bold mt-1">{health.installations}</div></div><div className="rounded p-3" style={{background:"var(--bg)"}}><div className="text-xs muted">Healthy checks</div><div className="text-xl font-bold mt-1">{health.healthy}</div></div><div className="rounded p-3" style={{background:"var(--bg)"}}><div className="text-xs muted">Capabilities available</div><div className="text-xl font-bold mt-1">{health.capabilitiesAvailable}</div></div><div className="rounded p-3" style={{background:"var(--bg)"}}><div className="text-xs muted">Capabilities unknown</div><div className="text-xl font-bold mt-1">{health.capabilitiesUnknown}</div></div></div>
+        <div className="grid grid-cols-2 gap-2 mt-4"><div className="rounded p-3" style={{background:"var(--bg)"}}><div className="text-xs muted">Installations</div><div className="text-xl font-bold mt-1">{health.installations}</div></div><div className="rounded p-3" style={{background:"var(--bg)"}}><div className="text-xs muted">Verified installations</div><div className="text-xl font-bold mt-1">{health.healthy}</div></div><div className="rounded p-3" style={{background:"var(--bg)"}}><div className="text-xs muted">Capabilities available</div><div className="text-xl font-bold mt-1">{health.capabilitiesAvailable}</div></div><div className="rounded p-3" style={{background:"var(--bg)"}}><div className="text-xs muted">Capabilities unknown</div><div className="text-xl font-bold mt-1">{health.capabilitiesUnknown}</div></div></div>
         <div className="mt-3 flex items-center justify-between text-xs"><span className="muted">Webhook events awaiting processing</span><b>{health.webhookPending}</b></div>
         <Link href="/connections" className="btn mt-4 w-full">Manage connections <ArrowUpRight size={13}/></Link>
       </section>
