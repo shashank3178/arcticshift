@@ -9,12 +9,14 @@ mkdir -p .deployment
 compose=(docker compose --env-file .env.production -f docker-compose.production.yml)
 previous="$(cat .deployment/last-image 2>/dev/null || true)"
 export ARCTICSHIFT_IMAGE="$release"
+export ARCTICSHIFT_MIGRATOR_IMAGE="${release}-migrator"
 echo "Ensuring PostgreSQL is running..."
 "${compose[@]}" up -d database
 echo "Creating pre-deploy database backup..."
 ./scripts/backup-postgres.sh
 echo "Pulling immutable release $release"
 "${compose[@]}" pull app scheduler
+"${compose[@]}" --profile release pull migrator
 echo "Applying additive/forward database migrations..."
 "${compose[@]}" --profile release run --rm migrator
 echo "Starting release..."
