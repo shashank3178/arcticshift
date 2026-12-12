@@ -287,7 +287,11 @@ async function reconcileJobs() {
 async function reconcileSyncSubmissions() {
   const staleBefore = new Date(Date.now() - 45_000);
   const submissions = await db.syncSubmission.findMany({
-    where: { status: { in: ['SUBMITTING', 'UNKNOWN'] }, createdAt: { lt: staleBefore } },
+    where: {
+      status: { in: ['SUBMITTING', 'UNKNOWN'] },
+      createdAt: { lt: staleBefore },
+      OR: [{ lastCheckedAt: null }, { lastCheckedAt: { lt: new Date(Date.now() - 5 * 60_000) } }],
+    },
     include: {
       pipeline: { include: { source: { select: { installationId: true } } } },
     },
