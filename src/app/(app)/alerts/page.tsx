@@ -28,6 +28,7 @@ const severityClass = (value: string) => value === 'CRITICAL' ? 'text-rose-700 b
 export default function AlertsPage() {
   const [rules, setRules] = useState<Rule[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [status, setStatus] = useState('OPEN');
   const [loading, setLoading] = useState(true);
@@ -52,6 +53,7 @@ export default function AlertsPage() {
       if (!rulesResponse.ok || !alertsResponse.ok) throw new Error('Unable to load alert data.');
       setRules(rulesData.rules ?? []);
       setIncidents(alertsData.incidents ?? []);
+      setCounts(Object.fromEntries((alertsData.counts ?? []).map((item: any) => [item.status, item._count?._all ?? 0])));
       setPipelines((pipelineData.pipelines ?? []).map((p: any) => ({ id: p.id, name: p.name })));
       setError('');
     } catch (cause) {
@@ -105,7 +107,7 @@ export default function AlertsPage() {
     await load();
   }
 
-  const activeCount = incidents.filter(item => item.status !== 'RESOLVED').length;
+  const activeCount = (counts.OPEN ?? 0) + (counts.ACKNOWLEDGED ?? 0);
   return <div className="space-y-6 min-w-0">
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div><div className="text-xs muted font-semibold">WORKSPACE / OPERATIONS</div><h1 className="text-2xl font-bold mt-1">Alerts & intelligence</h1><p className="text-sm muted mt-1">Detect migration failures, missed delivery objectives and degrading execution before they become incidents.</p></div>
