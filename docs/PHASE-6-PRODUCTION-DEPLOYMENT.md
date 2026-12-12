@@ -2,16 +2,16 @@
 
 ## Deployment target
 
-This release provides a self-hosted Linux VM deployment using Docker Compose, PostgreSQL 18, an immutable GHCR application image, and GitHub Actions over SSH. Put a managed TLS reverse proxy/load balancer (Caddy, Nginx, Traefik or cloud LB) in front of the app. Only the reverse proxy should be internet-facing; the Compose app binds to loopback and PostgreSQL has no published host port.
+This release provides a self-hosted Linux VM deployment using Docker Compose, PostgreSQL 18, an immutable GHCR application image, and GitHub Actions over SSH. The Compose stack includes Caddy for automatic HTTPS certificate issuance and renewal. Point the configured `APP_DOMAIN` DNS A/AAAA records at the VM and allow inbound TCP 80/443 (plus UDP 443 for HTTP/3). Only Caddy publishes ports; the application and PostgreSQL have no host-published ports.
 
 This is an executable deployment path, not a claim that a VM, DNS, TLS certificate, database, secrets, GitHub environment, backups or monitoring account have been provisioned. Those require infrastructure/account access.
 
 ## Included in this phase
 
-- Production Compose topology: PostgreSQL with persistent volume and health check, application runner, one-shot Prisma migrator, and a separate authenticated worker scheduler.
+- Production Compose topology: PostgreSQL with persistent volume and health check, Next.js runner, Caddy automatic HTTPS reverse proxy, one-shot Prisma migrator, and a separate authenticated worker scheduler.
 - Immutable commit-tagged runner image pushed to GitHub Container Registry.
 - Manually approved GitHub Actions deployment workflow with protected `production` environment and SSH host verification.
-- Host deployment script: pre-deploy database dump, pull immutable release, run `prisma migrate deploy`, restart app/scheduler, poll health endpoint, and revert app image to the prior release if health checks fail.
+- Host deployment script: pre-deploy database dump, pull immutable release, run `prisma migrate deploy`, restart app/scheduler, poll the in-container health endpoint, and revert app image to the prior release if health checks fail.
 - PostgreSQL custom-format backup, checksum validation, retention cleanup and an interactive restore script.
 - Structured scheduler logs, bounded worker request timeout, no overlapping scheduler ticks, container health checks and Docker log rotation.
 - Example production environment file and secrets/runbook.
@@ -38,10 +38,11 @@ Create the environment file:
 cp .env.production.example .env.production
 chmod 600 .env.production
 openssl rand -hex 32   # APP_ENCRYPTION_KEY; exactly 64 hex characters
-openssl rand -base64 48 # AUTH0_SECRET / CRON_SECRET / database password candidates
+openssl rand -hex 32 # POSTGRES_PASSWORD (hex avoids URL escaping in the internal DB URL)
+openssl rand -base64 48 # AUTH0_SECRET / CRON_SECRET candidates
 ```
 
-Fill in all real values. URL-encode special characters in the password inside `DATABASE_URL`. The Compose application overrides `DATABASE_URL` using the internal database hostname and POSTGRES credentials. Keep `APP_ENCRYPTION_KEY` stable and back it up separately: losing/changing it can make stored Airbyte credentials undecryptable. Use a different secret for each environment. Configure Auth0 callback/logout/web origins for the exact HTTPS app URL.
+Fill in all real values, including `APP_DOMAIN` without a scheme (for example `app.example.com`). The PostgreSQL password should be 64 hex characters as generated above, avoiding reserved URL characters in the Compose-generated internal connection string. The Compose app and migrator construct `DATABASE_URL` using the internal database hostname and POSTGRES credentials. Keep `APP_ENCRYPTION_KEY` stable and back it up separately: losing/changing it can make stored Airbyte credentials undecryptable. Use a different secret for each environment. Configure Auth0 callback/logout/web origins for the exact HTTPS app URL.
 
 ## GitHub Actions configuration
 
@@ -54,9 +55,9 @@ Create a GitHub Actions environment named `production`; require reviewers and re
 | `PRODUCTION_SSH_PRIVATE_KEY` | Private key for that account |
 | `PRODUCTION_SSH_KNOWN_HOSTS` | Pinned host key line(s), verified out-of-band |
 
-The SSH account needs access to Docker and `/opt/arcticshift`. Restrict its key and host firewall. On the VM, authenticate Docker to GHCR with a read-only package credential if the repository/package is private. The workflow uses its GitHub token to push the image.
+The SSH account needs access to Docker and `/opt/arcticshift`, plus a read-only Git deploy key for fetching the approved commit. Restrict its key and host firewall. On the VM, authenticate Docker to GHCR with a read-only package credential if the repository/package is private. The workflow uses its GitHub token to push the image. The workflow fetches and checks out the exact triggering commit on the host before invoking the deployment script.
 
-Run **Actions → Deploy production**, type `DEPLOY`, and approve the environment if required. The workflow builds an immutable image tagged with the commit SHA and invokes the host deploy script. The deployment host must already have the current deployment scripts and Compose file checked out. Update that checkout deliberately to the approved release commit before deployment; never blindly pull an unreviewed branch from inside the production deploy script.
+Run **Actions → Deploy production**, type `DEPLOY`, and approve the environment if required. The workflow builds an immutable image tagged with the commit SHA and invokes the host deploy script. The deployment host must have a Git checkout with an `origin` remote and a read-only deploy key. The workflow fetches and checks out the exact approved triggering commit before deploying; no branch tip is pulled implicitly.
 
 ## Database, migration and release sequence
 
