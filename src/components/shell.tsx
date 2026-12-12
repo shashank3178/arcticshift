@@ -3,12 +3,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowLeftRight, ArrowUpRight, Boxes, FolderKanban, LayoutDashboard, PlugZap, Settings, Menu, X, ChevronRight, Plus, PanelLeftClose, PanelLeftOpen, BookOpen } from 'lucide-react';
+import { Activity, ArrowLeftRight, ArrowUpRight, Boxes, FolderKanban, LayoutDashboard, PlugZap, Settings, Menu, X, ChevronRight, Plus, PanelLeftClose, PanelLeftOpen, BookOpen, BellRing } from 'lucide-react';
 
 const nav = [
   ['Overview', '/dashboard', LayoutDashboard], ['Projects', '/projects', FolderKanban],
   ['Pipelines', '/pipelines', ArrowLeftRight], ['Integrations', '/integrations', Boxes],
-  ['Connections', '/connections', PlugZap], ['Activity', '/activity', Activity], ['Settings', '/settings', Settings],
+  ['Connections', '/connections', PlugZap], ['Activity', '/activity', Activity], ['Alerts', '/alerts', BellRing], ['Settings', '/settings', Settings],
 ] as const;
 type Workspace = { id: string; name: string; slug: string; members?: Array<{ role: string }> };
 export function Shell({ children, user }: { children: React.ReactNode; user: { name?: string | null; email?: string | null } }) {
