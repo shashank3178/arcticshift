@@ -28,37 +28,44 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   if (parsed.data.outcome === 'provider_job_found') {
-    await db.syncSubmission.update({
-      where: { id: submission.id },
-      data: {
-        status: 'UNKNOWN',
-        externalJobId: parsed.data.externalJobId,
-        errorSummary: 'An administrator supplied the provider job ID. Automated reconciliation will verify and attach it.',
-        lastCheckedAt: new Date(),
-      },
+    const updated = await db.$transaction(async tx => {
+      const result = await tx.syncSubmission.updateMany({
+        where: { id: submission.id, organizationId: auth.org.id, status: { in: ['SUBMITTING', 'UNKNOWN'] } },
+        data: {
+          status: 'UNKNOWN',
+          externalJobId: parsed.data.externalJobId,
+          errorSummary: 'An administrator supplied the provider job ID. Automated reconciliation will verify and attach it.',
+          lastCheckedAt: new Date(),
+        },
+      });
+      if (!result.count) return false;
+      await tx.auditEvent.create({
+        data: {
+          organizationId: auth.org.id,
+          userId: auth.user.id,
+          action: 'pipeline.sync.submission_provider_job_identified',
+          resourceType: 'SyncSubmission',
+          resourceId: submission.id,
+          metadata: { externalJobId: parsed.data.externalJobId },
+        },
+      });
+      return true;
     });
-    await db.auditEvent.create({
-      data: {
-        organizationId: auth.org.id,
-        userId: auth.user.id,
-        action: 'pipeline.sync.submission_provider_job_identified',
-        resourceType: 'SyncSubmission',
-        resourceId: submission.id,
-        metadata: { externalJobId: parsed.data.externalJobId },
-      },
-    });
+    if (!updated) return apiError('SYNC_SUBMISSION_NOT_RESOLVABLE', 'The submission changed while it was being resolved. Refresh its status.', 409);
     return NextResponse.json({ ok: true, status: 'UNKNOWN', message: 'Provider job ID recorded. The worker will verify it and recover the local migration record.' });
   }
 
-  await db.$transaction(async tx => {
-    await tx.syncSubmission.update({
-      where: { id: submission.id },
+  try {
+    await db.$transaction(async tx => {
+    const result = await tx.syncSubmission.updateMany({
+      where: { id: submission.id, organizationId: auth.org.id, status: { in: ['SUBMITTING', 'UNKNOWN'] } },
       data: {
         status: 'REJECTED',
         errorSummary: 'An administrator verified that no provider job exists for this reservation.',
         lastCheckedAt: new Date(),
       },
     });
+    if (!result.count) throw new Error('SYNC_SUBMISSION_NOT_RESOLVABLE');
     await tx.auditEvent.create({
       data: {
         organizationId: auth.org.id,
@@ -69,6 +76,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         metadata: { resolution: 'provider_job_not_created' },
       },
     });
-  });
+    });
+  } catch {
+    return apiError('SYNC_SUBMISSION_NOT_RESOLVABLE', 'The submission changed while it was being resolved. Refresh its status.', 409);
+  }
   return NextResponse.json({ ok: true, status: 'REJECTED', message: 'Reservation cleared. A new sync may be submitted with a new idempotency key.' });
 }
