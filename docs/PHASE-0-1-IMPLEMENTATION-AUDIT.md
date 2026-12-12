@@ -103,3 +103,33 @@
 - A workspace read does not prove job-detail, per-stream statistics, or OpenTelemetry support.
 - A provider API response sampled every five seconds is not necessarily changing every five seconds. UI freshness must use observation timestamps.
 - No application build, Prisma migration, GitHub Actions run result, or live Airbyte integration test has been observed from this repository-edit session.
+
+
+## Phase 2 — Migration observability dashboard
+
+Implemented on `feat/arcticshift-vortex-hero`.
+
+### Dashboard experience
+- Replaced the organization-count landing dashboard with a migration observability workspace.
+- Added persisted job-state KPIs: active migrations, completed success rate, recent record and byte totals.
+- Added execution health distribution for succeeded, running/queued, failed and cancelled jobs.
+- Added provider-observed row/byte history with 24-hour, 7-day and 30-day views.
+- Added recent migration runs with links to the existing job monitor.
+- Added connection observability for enabled installations, installations with a recorded successful check, available/unknown capabilities, and unprocessed webhook inbox events.
+- Added recent workspace audit activity and links into pipelines, activity and connection management.
+- Dashboard refreshes server data every 15 seconds and supports manual refresh.
+
+### Data integrity rules
+- All dashboard queries are organization-scoped.
+- BigInt job counters are serialized as decimal strings and formatted without lossy integer conversion in KPI/table summaries.
+- Trend charts use only `OBSERVED` metric observations and preserve per-job identity; for each job/metric/time bucket they retain the latest cumulative sample rather than summing repeated samples.
+- Missing observations are rendered as an explicit empty state, not zero.
+- The charts are labelled as cumulative observed data movement, not instantaneous throughput. A trustworthy throughput rate requires valid consecutive monotonic samples and is not inferred from isolated observations.
+- Connection verification count means an installation has a recorded successful check; it is not a real-time provider availability guarantee.
+
+### Files
+- `src/app/(app)/dashboard/page.tsx`
+- `src/components/dashboard-observability.tsx`
+
+### Verification note
+The implementation was committed through GitHub's repository API. A local dependency install, Prisma-backed typecheck, test run, browser session and live Airbyte exercise were not available in this editing session; do not treat the dashboard as runtime-verified until the project's CI/deployment environment completes those checks.
