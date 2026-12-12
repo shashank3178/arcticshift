@@ -347,10 +347,10 @@ async function reconcileSyncSubmissions() {
 
       const externalId = remoteJob?.id ?? remoteJob?.jobId;
       const returnedConnectionId = remoteJob?.connectionId;
-      if (submission.externalJobId && returnedConnectionId != null && String(returnedConnectionId) !== submission.pipeline.externalConnectionId) {
+      if (submission.externalJobId && !submission.externalJobIdVerified && returnedConnectionId != null && String(returnedConnectionId) !== submission.pipeline.externalConnectionId) {
         throw new Error('The supplied provider job belongs to a different connection; automatic recovery was withheld.');
       }
-      if (submission.externalJobId && returnedConnectionId == null) {
+      if (submission.externalJobId && !submission.externalJobIdVerified && returnedConnectionId == null) {
         throw new Error('The provider job detail response omitted its connection ID; manual recovery requires verifiable connection ownership.');
       }
       if (externalId == null) {
@@ -394,7 +394,7 @@ async function reconcileSyncSubmissions() {
           });
           await tx.syncSubmission.update({
             where: { id: submission.id },
-            data: { status: 'ACCEPTED', externalJobId: String(externalId), acceptedAt: new Date(), lastCheckedAt: new Date(), errorSummary: null },
+            data: { status: 'ACCEPTED', externalJobId: String(externalId), externalJobIdVerified: true, acceptedAt: new Date(), lastCheckedAt: new Date(), errorSummary: null },
           });
           await tx.auditEvent.create({
             data: {
