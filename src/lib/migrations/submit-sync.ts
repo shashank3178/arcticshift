@@ -177,13 +177,13 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
       },
     });
     if (definiteRejection) {
-      throw new SyncSubmissionError('The provider rejected the sync request. Correct the provider or connection error before submitting again.', 'SYNC_SUBMISSION_REJECTED', 502, { submissionId: reservation.id });
+      throw new SyncSubmissionError('The provider rejected the sync request. Correct the provider or connection error before submitting again.', 'SYNC_SUBMISSION_REJECTED', 502, { submissionId: reservedRecord.id });
     }
     throw new SyncSubmissionError(
       'The provider outcome is uncertain. ArcticShift has recorded the submission and blocked duplicate starts while it reconciles the provider job.',
       'SYNC_SUBMISSION_UNKNOWN',
       202,
-      { submissionId: reservation.id, status: 'UNKNOWN' },
+      { submissionId: reservedRecord.id, status: 'UNKNOWN' },
     );
   }
 
@@ -205,7 +205,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
         include: { pipeline: { select: { id: true, name: true } } },
       });
       await tx.syncSubmission.update({
-        where: { id: reservation.id },
+        where: { id: reservedRecord.id },
         data: { status: 'ACCEPTED', externalJobId: String(external.jobId), acceptedAt: new Date(), lastCheckedAt: new Date(), errorSummary: null },
       });
       await tx.pipeline.update({ where: { id: pipeline.id }, data: { status: 'ACTIVE' } });
@@ -216,15 +216,15 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
           action: kind === 'RETRY' ? 'pipeline.sync.retried' : 'pipeline.sync.started',
           resourceType: 'JobRun',
           resourceId: job.id,
-          metadata: { submissionId: reservation.id, retryOfJobId: input.retryOfJobId ?? null, requestKey },
+          metadata: { submissionId: reservedRecord.id, retryOfJobId: input.retryOfJobId ?? null, requestKey },
         },
       });
       return job;
     }, { maxWait: 10_000, timeout: 15_000 });
-    return { job: serializedJob(result as unknown as Record<string, unknown>), submission: { id: reservation.id, status: 'ACCEPTED' }, reused: false };
+    return { job: serializedJob(result as unknown as Record<string, unknown>), submission: { id: reservedRecord.id, status: 'ACCEPTED' }, reused: false };
   } catch {
     await db.syncSubmission.updateMany({
-      where: { id: reservation.id, status: 'SUBMITTING' },
+      where: { id: reservedRecord.id, status: 'SUBMITTING' },
       data: {
         status: 'UNKNOWN',
         externalJobId: String(external.jobId),
@@ -236,7 +236,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
       'The provider created a job, but ArcticShift could not finish saving its local record. The submission is preserved for recovery and duplicate starts are blocked.',
       'SYNC_ACCEPTED_RECOVERY_PENDING',
       202,
-      { submissionId: reservation.id, externalJobId: String(external.jobId), status: 'UNKNOWN' },
+      { submissionId: reservedRecord.id, externalJobId: String(external.jobId), status: 'UNKNOWN' },
     );
   }
 }
