@@ -396,10 +396,11 @@ async function reconcileSyncSubmissions() {
               requestKey: submission.requestKey,
             },
           });
-          await tx.syncSubmission.update({
-            where: { id: submission.id },
+          const submissionUpdate = await tx.syncSubmission.updateMany({
+            where: { id: submission.id, status: { in: ['SUBMITTING', 'UNKNOWN'] }, externalJobId: submission.externalJobId },
             data: { status: 'ACCEPTED', externalJobId: String(externalId), externalJobIdVerified: true, acceptedAt: new Date(), lastCheckedAt: new Date(), errorSummary: null },
           });
+          if (!submissionUpdate.count) throw new Error('The submission changed while provider recovery was running.');
           await tx.auditEvent.create({
             data: {
               organizationId: submission.organizationId,
