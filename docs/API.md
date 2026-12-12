@@ -22,6 +22,7 @@ Validation errors return 400, unauthenticated requests 401, permission failures 
 - GET /api/jobs — workspace-scoped local job snapshots
 - GET /api/jobs/:id — job detail and provider refresh where supported
 - POST /api/jobs/:id/retry — submit a linked retry for an eligible failed/incomplete run
+- POST /api/jobs/:id/cancel — request provider cancellation for a pending/running job; terminal status is confirmed asynchronously
 - GET /api/jobs/:id/metrics — persistent job, attempt and stream metric history
 - GET /api/webhooks/airbyte/:installationId — not supported; webhook receiver is POST-only
 - POST /api/webhooks/airbyte/:installationId — authenticated, deduplicated Airbyte event ingestion
