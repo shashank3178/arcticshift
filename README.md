@@ -227,3 +227,10 @@ GitHub Actions runs dependency installation, type checking, Prisma migration val
 - [University presentation outline](docs/PROJECT-PRESENTATION.md)
 
 The initial curated connector catalogue includes PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, BigQuery, Snowflake, Redshift, Databricks, Amazon S3, Azure Blob Storage and Google Cloud Storage. The JSON examples are starter templates; always validate against the installed connector's published specification and version. Connector creation is not equivalent to a successful database login test.
+
+
+## Operational implementation notes
+
+- [Phase 3 — Durable sync submission reliability](docs/PHASE-3-SUBMISSION-RELIABILITY.md)
+- [Phase 4 — Alerts and migration intelligence](docs/PHASE-4-ALERTS-INTELLIGENCE.md)
+- [Phase 5 — Real Airbyte end-to-end validation](docs/PHASE-5-E2E-VALIDATION.md)
