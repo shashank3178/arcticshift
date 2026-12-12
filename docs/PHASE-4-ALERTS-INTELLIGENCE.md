@@ -9,7 +9,7 @@ ArcticShift now includes configurable workspace alert rules, a deduplicated inci
 - **Repeated failures:** alert when failed/incomplete runs for a pipeline meet the configured count inside the time window.
 - **No successful sync:** alert when a pipeline has job history but no successful run inside the configured window.
 - **Long-running migration:** alert when an active job exceeds the configured age.
-- **Stale telemetry:** alert when an active job has no provider metric observation within the configured window.
+- **Stale telemetry:** alert when previously observed provider telemetry stops updating for an active job; providers that have never reported metrics do not trigger a stale-telemetry alert.
 - **Throughput regression:** compare the latest observed bytes/second interval with the median of preceding valid intervals; alert when the drop meets the configured percentage. Requires at least four valid intervals and monotonic observations; missing/invalid samples do not trigger a false regression.
 
 Rules can apply to one pipeline or all pipelines in the active workspace. Severity is INFO, WARNING or CRITICAL.
