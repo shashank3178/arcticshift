@@ -200,6 +200,8 @@ export class VortexEngine {
     this.holeMesh = new THREE.Mesh(this.quadGeo, this.holeMat);
     this.holeMesh.frustumCulled = false;
     this.holeMesh.renderOrder = 10000;
+    // Keep the existing orbital/card physics, but hide the black-hole visual pass.
+    this.holeMesh.visible = false;
     this.scene.add(this.holeMesh);
 
     this.buildTextures();
