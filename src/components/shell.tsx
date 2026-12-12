@@ -32,7 +32,7 @@ export function Shell({ children, user }: { children: React.ReactNode; user: { n
       <div className={'flex h-12 shrink-0 items-center ' + (sidebarCollapsed ? 'justify-center' : 'justify-between px-2')}>
         <Link href="/dashboard" aria-label="ArcticShift dashboard" className="flex min-w-0 items-center justify-center overflow-hidden">
           <Image className={sidebarCollapsed ? 'hidden' : 'block'} src="/arcticshift-horizontal-color.svg" alt="ArcticShift" width={158} height={48} priority />
-          <span className={sidebarCollapsed ? 'flex h-9 w-9 items-center justify-center rounded-lg text-sm font-black' : 'hidden'} style={{ background: 'var(--frost)', color: 'var(--navy)' }}>A</span>
+          <Image className={sidebarCollapsed ? 'block' : 'hidden'} src="/arcticshift-icon-color.svg" alt="ArcticShift" width={36} height={36} priority />
         </Link>
         <button className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[var(--bg)] lg:flex" onClick={() => setSidebarCollapsed(value => !value)} aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
           {sidebarCollapsed ? <PanelLeftOpen size={17}/> : <PanelLeftClose size={17}/>}
@@ -53,10 +53,6 @@ export function Shell({ children, user }: { children: React.ReactNode; user: { n
       <Link href="/docs" target="_blank" rel="noopener noreferrer" title={sidebarCollapsed ? 'Documentation' : undefined} className={'sidebar-link mt-2 overflow-hidden transition-[padding,gap] duration-300 ease-in-out ' + (sidebarCollapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : '')}>
         <BookOpen size={17} className="shrink-0"/><span className={'min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ' + (sidebarCollapsed ? 'lg:max-w-0 lg:opacity-0' : 'max-w-40 opacity-100')}>Documentation</span><ArrowUpRight size={14} className={'shrink-0 ' + (sidebarCollapsed ? 'lg:hidden' : '')}/>
       </Link>
-      <div className={'mt-auto overflow-hidden rounded-lg transition-all duration-300 ease-in-out ' + (sidebarCollapsed ? 'lg:p-1' : 'p-3')} style={{ background: 'var(--bg)' }}>
-        <div className={'text-xs font-semibold whitespace-nowrap ' + (sidebarCollapsed ? 'lg:text-center' : '')}>{sidebarCollapsed ? <span className="lg:hidden">ArcticShift</span> : 'ArcticShift'}{sidebarCollapsed && <span className="hidden lg:inline">A</span>}</div>
-        <div className={'mt-1 overflow-hidden whitespace-nowrap text-[11px] muted transition-[max-height,opacity] duration-200 ' + (sidebarCollapsed ? 'lg:max-h-0 lg:opacity-0' : 'max-h-6 opacity-100')}>Data integration platform</div>
-      </div>
     </aside>
     <div className={'min-w-0 pt-14 transition-[padding] duration-300 ease-in-out ' + (sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-64')}>
       <header className={'fixed inset-x-0 top-0 z-50 flex h-14 min-h-14 flex-nowrap items-center gap-3 border-b px-3 transition-[left] duration-300 ease-in-out md:px-6 ' + (sidebarCollapsed ? 'lg:left-16' : 'lg:left-64')}  style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}>
