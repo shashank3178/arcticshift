@@ -26,8 +26,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   try {
     const client = await engineFor(auth.org.id, job.pipeline.source.installationId);
     const result = await client.request<Record<string, unknown>>(
-      `jobs/${encodeURIComponent(job.externalJobId)}/cancel`,
-      { method: 'POST', body: JSON.stringify({}) },
+      `jobs/${encodeURIComponent(job.externalJobId)}`,
+      { method: 'DELETE' },
     );
     await db.auditEvent.create({
       data: {
