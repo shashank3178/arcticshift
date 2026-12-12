@@ -7,6 +7,7 @@ import "./ArcticShiftVortex.css";
 
 export interface ArcticShiftVortexProps {
   title?: string;
+  logoSrc?: string;
   tagline?: string;
   /** Replace or extend the technology tiles. */
   tiles?: TileSpec[];
@@ -21,6 +22,7 @@ export interface ArcticShiftVortexProps {
  */
 export default function ArcticShiftVortex({
   title = "ARCTICSHIFT",
+  logoSrc,
   tagline,
   tiles = DEFAULT_TILES,
   className,
