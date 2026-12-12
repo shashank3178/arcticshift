@@ -1,22 +1,8 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { buildAirbyteEventKey, redactAirbytePayload, verifyAirbyteWebhookSecret } from '@/lib/observability/webhook';
 import { Prisma } from '@prisma/client';
 import { decrypt } from '@/lib/crypto';
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
-
-function redactPayload(value: unknown, depth = 0): unknown {
-  if (depth > 12) return '[TRUNCATED]';
-  if (Array.isArray(value)) return value.slice(0, 500).map(item => redactPayload(item, depth + 1));
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>)
-      .filter(([key]) => !/(password|secret|token|authorization|credential|api[_-]?key|private[_-]?key)/i.test(key))
-      .slice(0, 500)
-      .map(([key, item]) => [key, redactPayload(item, depth + 1)]));
-  }
-  if (typeof value === 'string') return value.slice(0, 20_000);
-  if (typeof value === 'number' || typeof value === 'boolean' || value === null) return value;
-  return String(value);
-}
 
 function dateOf(value: unknown): Date | null {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
@@ -37,9 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ins
   const requestUrl = new URL(request.url);
   const supplied = request.headers.get('x-arcticshift-webhook-secret') ?? requestUrl.searchParams.get('token') ?? '';
   const expected = decrypt(installation.encryptedWebhookSecret);
-  const suppliedBuffer = Buffer.from(supplied);
-  const expectedBuffer = Buffer.from(expected);
-  if (suppliedBuffer.length !== expectedBuffer.length || !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+  if (!verifyAirbyteWebhookSecret(supplied, expected)) {
     return NextResponse.json({ error: 'Invalid webhook authentication.' }, { status: 401 });
   }
 
@@ -75,7 +59,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ins
 
   const headerEventId = request.headers.get('x-airbyte-event-id')?.trim();
   const payloadEventId = payload.id == null ? '' : String(payload.id).trim();
-  const eventKey = (headerEventId || payloadEventId || createHash('sha256').update(raw).digest('hex')).slice(0, 200);
+  const eventKey = buildAirbyteEventKey(raw, headerEventId, payloadEventId);
   const data = (payload.data && typeof payload.data === 'object' ? payload.data : payload) as Record<string, unknown>;
   const connection = data.connection && typeof data.connection === 'object'
     ? data.connection as Record<string, unknown>
@@ -87,7 +71,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ins
   const externalConnectionId = connection.id ?? data.connectionId ?? data.connection_id;
   const externalJobId = data.jobId ?? data.job_id;
   const occurredAt = dateOf(payload.createdAt ?? payload.created_at ?? payload.eventDate ?? payload.event_date ?? payload.timestamp ?? data.createdAt);
-  const safePayload = redactPayload(payload) as Prisma.InputJsonValue;
+  const safePayload = redactAirbytePayload(payload) as Prisma.InputJsonValue;
 
   try {
     const event = await db.providerEvent.create({
