@@ -272,4 +272,6 @@ const summary = {
     skipped: results.filter(item => item.details?.skipped).length,
   },
 };
-const report = JSON.stringify(summary, null, 2);\nconsole.log(report);\nawait writeFile('arcticshift-acceptance-report.json', `${report}\\n`, { mode: 0o600 });
+const report = JSON.stringify(summary, null, 2);
+console.log(report);
+await writeFile('arcticshift-acceptance-report.json', `${report}\n`, { mode: 0o600 });
