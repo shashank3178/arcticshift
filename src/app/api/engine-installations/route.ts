@@ -69,6 +69,8 @@ export async function POST(req: Request) {
         data: [
           { installationId: created.id, capabilityKey: 'webhook_receiver', status: 'AVAILABLE', details: { mechanism: 'ArcticShift authenticated webhook endpoint' } },
           { installationId: created.id, capabilityKey: 'job_detail_read', status: 'UNKNOWN', details: { reason: 'Requires a verified provider job endpoint; not inferred from deployment type.' } },
+          { installationId: created.id, capabilityKey: 'job_attempts', status: 'UNKNOWN', details: { reason: 'Attempt payload support has not been verified against this deployment.' } },
+          { installationId: created.id, capabilityKey: 'stream_metrics', status: 'UNKNOWN', details: { reason: 'Per-stream metric payload support has not been verified against this deployment.' } },
           { installationId: created.id, capabilityKey: 'otel_metrics', status: 'UNKNOWN', details: { reason: 'Edition and telemetry endpoint have not been verified.' } },
         ],
       });
