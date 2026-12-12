@@ -533,14 +533,12 @@ async function evaluateAlerts() {
             where: { organizationId: rule.organizationId, jobId: job.id },
             orderBy: { observedAt: 'desc' }, select: { observedAt: true, metricKey: true },
           });
-          if (!latest || latest.observedAt < cutoff) triggers.push({
+          if (latest && latest.observedAt < cutoff) triggers.push({
             dedupeKey: `stale-telemetry:${rule.id}:${job.id}`,
             pipelineId: job.pipelineId, jobId: job.id,
             title: `Migration telemetry is stale: ${job.pipeline.name}`,
-            description: latest
-              ? `No provider metric has been observed for at least ${rule.windowMinutes} minutes.`
-              : 'This active migration has not produced a persisted metric observation.',
-            context: { lastObservedAt: latest?.observedAt.toISOString() ?? null },
+            description: `Provider telemetry stopped updating at least ${rule.windowMinutes} minutes ago.`,
+            context: { lastObservedAt: latest.observedAt.toISOString(), metricKey: latest.metricKey },
           });
         }
       }
