@@ -310,15 +310,11 @@ async function reconcileSyncSubmissions() {
       if (submission.externalJobId) {
         remoteJob = await client.request<Record<string, unknown>>(`jobs/${encodeURIComponent(submission.externalJobId)}`);
       } else {
-        const response = await client.request<{ jobs?: unknown[] }>('jobs/list', {
-          method: 'POST',
-          body: JSON.stringify({
-            connectionId: submission.pipeline.externalConnectionId,
-            jobType: 'sync',
-            pagination: { pageSize: 50 },
-          }),
-        });
-        const candidates = (Array.isArray(response.jobs) ? response.jobs : []).map(value => {
+        const response = await client.request<{ data?: unknown[]; jobs?: unknown[] }>(
+          `jobs?connectionId=${encodeURIComponent(submission.pipeline.externalConnectionId)}&jobType=sync&limit=50&orderBy=createdAt%7CDESC`,
+        );
+        const listedJobs = Array.isArray(response.data) ? response.data : Array.isArray(response.jobs) ? response.jobs : [];
+        const candidates = listedJobs.map(value => {
           if (!value || typeof value !== 'object') return null;
           const outer = value as Record<string, unknown>;
           const nested = outer.job && typeof outer.job === 'object' ? outer.job as Record<string, unknown> : outer;
