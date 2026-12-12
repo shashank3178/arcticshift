@@ -32,7 +32,6 @@ export function Shell({ children, user }: { children: React.ReactNode; user: { n
       <div className={'flex h-12 shrink-0 items-center ' + (sidebarCollapsed ? 'justify-center' : 'justify-between px-2')}>
         <Link href="/dashboard" aria-label="ArcticShift dashboard" className="flex min-w-0 items-center justify-center overflow-hidden">
           <Image className={sidebarCollapsed ? 'hidden' : 'block'} src="/arcticshift-horizontal-color.svg" alt="ArcticShift" width={158} height={48} priority />
-          <Image className={sidebarCollapsed ? 'block' : 'hidden'} src="/arcticshift-icon-color.svg" alt="ArcticShift" width={36} height={36} priority />
         </Link>
         <button className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[var(--bg)] lg:flex" onClick={() => setSidebarCollapsed(value => !value)} aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
           {sidebarCollapsed ? <PanelLeftOpen size={17}/> : <PanelLeftClose size={17}/>}
