@@ -12,6 +12,7 @@ type Installation = {
   workspaceId: string | null;
   lastHealthCheck: string | null;
   lastSuccessAt: string | null;
+  capabilities?: { capabilityKey: string; status: string; checkedAt: string; details?: unknown }[];
 };
 
 type FormValues = {
@@ -42,6 +43,7 @@ export default function Connections() {
   const [testingId, setTestingId] = useState<string | null>(null);
   const [formMsg, setFormMsg] = useState('');
   const [testMsg, setTestMsg] = useState('');
+  const [webhookSetup, setWebhookSetup] = useState<{ url: string; secret: string; note: string } | null>(null);
   const [v, setV] = useState<FormValues>({
     name: '',
     deploymentType: 'CLOUD',
@@ -90,6 +92,7 @@ export default function Connections() {
       }
       setForm(false);
       setFormMsg('');
+      setWebhookSetup(data.webhook ?? null);
       setV(current => ({ ...current, name: '', workspaceId: '', clientId: '', clientSecret: '' }));
       setTestMsg('Installation saved. Test connectivity before using it.');
       await load();
@@ -122,7 +125,8 @@ export default function Connections() {
       });
       const data = await readResponse(response);
       if (!response.ok || !data.ok) throw new Error(data.error || `Connection test failed (${response.status}).`);
-      setTestMsg(`Connected successfully · ${data.workspaceCount} accessible workspace(s).`);
+      const supported = (data.capabilities ?? []).filter((item: any) => item.status === 'AVAILABLE').length;
+      setTestMsg(`Connected successfully · ${supported} capabilities verified. Job detail and telemetry availability are reported separately.`);
       await load();
     } catch (error) {
       setTestMsg(error instanceof Error ? error.message : 'Connection test failed.');
@@ -151,6 +155,28 @@ export default function Connections() {
       </div>
 
       
+
+
+      {webhookSetup && (
+        <section className="surface p-4 space-y-3" role="status">
+          <div>
+            <h2 className="font-semibold text-sm">Configure migration event notifications</h2>
+            <p className="text-xs muted mt-1">Copy this URL into the Airbyte webhook notification settings. The secret is shown only once here; it is stored encrypted in ArcticShift.</p>
+          </div>
+          <label className="block text-xs font-semibold">Webhook URL
+            <input className="field mt-1 font-mono text-xs" readOnly value={webhookSetup.url}/>
+          </label>
+          <label className="block text-xs font-semibold">Webhook secret
+            <input className="field mt-1 font-mono text-xs" readOnly value={webhookSetup.secret}/>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" onClick={() => void navigator.clipboard.writeText(webhookSetup.url)}>Copy webhook URL</button>
+            <button className="btn" onClick={() => void navigator.clipboard.writeText(webhookSetup.secret)}>Copy secret</button>
+            <button className="btn" onClick={() => setWebhookSetup(null)}>Dismiss</button>
+          </div>
+          <p className="text-xs muted">{webhookSetup.note}</p>
+        </section>
+      )}
 
       {form && (
         <section id="installation-form" className="surface p-5 scroll-mt-24">
@@ -219,6 +245,7 @@ export default function Connections() {
               <div className="font-semibold text-sm">{item.name}</div>
               <div className="text-xs muted">{item.deploymentType === 'CLOUD' ? 'Hosted API' : 'Self-managed API'} · Workspace {item.workspaceId || 'not specified'}</div>
               <div className="text-[11px] muted mt-1">Last check: {item.lastHealthCheck ? new Date(item.lastHealthCheck).toLocaleString() : 'Never'} · Last success: {item.lastSuccessAt ? new Date(item.lastSuccessAt).toLocaleString() : 'Not verified'}</div>
+              {item.capabilities?.length ? <div className="flex flex-wrap gap-1 mt-2">{item.capabilities.map(capability => <span key={capability.capabilityKey} className="badge text-[10px]">{capability.capabilityKey.replaceAll('_', ' ')}: {capability.status.toLowerCase()}</span>)}</div> : null}
               <div className="text-[11px] mt-1 font-semibold" style={{ color: item.lastSuccessAt && (!item.lastHealthCheck || new Date(item.lastSuccessAt) >= new Date(item.lastHealthCheck)) ? 'var(--teal)' : 'var(--muted)' }}>{item.lastSuccessAt && (!item.lastHealthCheck || new Date(item.lastSuccessAt) >= new Date(item.lastHealthCheck)) ? 'HEALTHY' : item.lastHealthCheck ? 'CHECK FAILED / NEEDS RETEST' : 'NOT TESTED'}</div>
             </div>
             <button className="btn" onClick={() => remove(item.id)}>Delete</button>
