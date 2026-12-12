@@ -22,6 +22,7 @@ function firstValue(...values: unknown[]): unknown {
 
 function nonNegativeInteger(value: unknown): string | null {
   if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return null;
+  if (typeof value === 'number' && !Number.isSafeInteger(value)) return null;
   const text = String(value).trim();
   if (!/^\d+$/.test(text)) return null;
   try {
