@@ -52,27 +52,30 @@ export async function POST(req: Request) {
 
   try {
     const webhookSecret = randomBytes(32).toString('hex');
-    const installation = await db.engineInstallation.create({
-      data: {
-        organizationId: auth.org.id,
-        name: parsed.data.name,
-        deploymentType: parsed.data.deploymentType,
-        baseUrl,
-        workspaceId: parsed.data.workspaceId,
-        encryptedClientId: encrypt(parsed.data.clientId),
-        encryptedClientSecret: encrypt(parsed.data.clientSecret),
-        encryptedWebhookSecret: encrypt(webhookSecret),
-      },
-    });
-    await db.providerCapability.createMany({
-      data: [
-        { installationId: installation.id, capabilityKey: 'webhook_receiver', status: 'AVAILABLE', details: { mechanism: 'ArcticShift signed-secret endpoint' } },
-        { installationId: installation.id, capabilityKey: 'job_detail_read', status: 'UNKNOWN', details: { reason: 'Requires a verified provider job endpoint; not inferred from deployment type.' } },
-        { installationId: installation.id, capabilityKey: 'otel_metrics', status: 'UNKNOWN', details: { reason: 'Edition and telemetry endpoint have not been verified.' } },
-      ],
-    });
-    await db.auditEvent.create({
-      data: { organizationId: auth.org.id, userId: auth.user.id, action: 'engine.installation.created', resourceType: 'EngineInstallation', resourceId: installation.id },
+    const installation = await db.$transaction(async tx => {
+      const created = await tx.engineInstallation.create({
+        data: {
+          organizationId: auth.org.id,
+          name: parsed.data.name,
+          deploymentType: parsed.data.deploymentType,
+          baseUrl,
+          workspaceId: parsed.data.workspaceId,
+          encryptedClientId: encrypt(parsed.data.clientId),
+          encryptedClientSecret: encrypt(parsed.data.clientSecret),
+          encryptedWebhookSecret: encrypt(webhookSecret),
+        },
+      });
+      await tx.providerCapability.createMany({
+        data: [
+          { installationId: created.id, capabilityKey: 'webhook_receiver', status: 'AVAILABLE', details: { mechanism: 'ArcticShift authenticated webhook endpoint' } },
+          { installationId: created.id, capabilityKey: 'job_detail_read', status: 'UNKNOWN', details: { reason: 'Requires a verified provider job endpoint; not inferred from deployment type.' } },
+          { installationId: created.id, capabilityKey: 'otel_metrics', status: 'UNKNOWN', details: { reason: 'Edition and telemetry endpoint have not been verified.' } },
+        ],
+      });
+      await tx.auditEvent.create({
+        data: { organizationId: auth.org.id, userId: auth.user.id, action: 'engine.installation.created', resourceType: 'EngineInstallation', resourceId: created.id },
+      });
+      return created;
     });
 
     const webhookUrl = new URL('/api/webhooks/airbyte/' + installation.id, process.env.APP_BASE_URL || req.url);
