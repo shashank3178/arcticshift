@@ -2,6 +2,7 @@ import { requireOrg, writers } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { engineFor } from '@/lib/data-service/client';
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireOrg(writers);
@@ -17,8 +18,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   const saveCapability = (capabilityKey: string, status: string, details: Record<string, unknown>) =>
     db.providerCapability.upsert({
       where: { installationId_capabilityKey: { installationId: id, capabilityKey } },
-      create: { installationId: id, capabilityKey, status, checkedAt, details },
-      update: { status, checkedAt, details },
+      create: { installationId: id, capabilityKey, status, checkedAt, details: details as Prisma.InputJsonValue },
+      update: { status, checkedAt, details: details as Prisma.InputJsonValue },
     });
 
   try {
