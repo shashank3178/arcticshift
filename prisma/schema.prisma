@@ -51,6 +51,13 @@ enum JobStatus {
   INCOMPLETE
 }
 
+enum SyncSubmissionStatus {
+  SUBMITTING
+  ACCEPTED
+  REJECTED
+  UNKNOWN
+}
+
 model User {
   id          String   @id @default(cuid())
   auth0Subject String  @unique
@@ -81,6 +88,7 @@ model Organization {
   auditEvents       AuditEvent[]
   notifications     Notification[]
   metricObservations MetricObservation[]
+  syncSubmissions    SyncSubmission[]
 }
 
 model OrganizationMember {
@@ -221,6 +229,7 @@ model Pipeline {
   source       Integration  @relation("PipelineSource", fields: [sourceIntegrationId], references: [id], onDelete: Restrict)
   destination  Integration  @relation("PipelineDestination", fields: [destinationIntegrationId], references: [id], onDelete: Restrict)
   jobs         JobRun[]
+  syncSubmissions SyncSubmission[]
 
   @@index([organizationId, projectId])
   @@index([externalConnectionId])
@@ -258,6 +267,30 @@ model JobRun {
   @@index([organizationId, status, createdAt])
   @@index([status, createdAt])
   @@index([retryOfJobId])
+}
+
+
+model SyncSubmission {
+  id             String               @id @default(cuid())
+  organizationId String
+  pipelineId     String
+  requestKey     String
+  status         SyncSubmissionStatus @default(SUBMITTING)
+  kind           String               @default("RUN")
+  retryOfJobId   String?
+  externalJobId  String?
+  errorSummary   String?
+  lastCheckedAt  DateTime?
+  acceptedAt     DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  pipeline     Pipeline     @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, requestKey])
+  @@index([pipelineId, status, createdAt])
+  @@index([status, createdAt])
 }
 
 model MetricObservation {
