@@ -4,7 +4,7 @@ import { persistProviderExecutionDetails } from './provider-details';
 describe('provider execution detail normalization', () => {
   it('persists only provider-reported attempts and stream counters', async () => {
     const tx = {
-      jobAttempt: { upsert: vi.fn().mockResolvedValue({}) },
+      jobAttempt: { findUnique: vi.fn().mockResolvedValue(null), upsert: vi.fn().mockResolvedValue({}) },
       streamMetricObservation: {
         findFirst: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockResolvedValue({}),
@@ -55,9 +55,9 @@ describe('provider execution detail normalization', () => {
     }));
   });
 
-  it('does not synthesize attempt or stream records when the provider omits them', async () => {
+  it('does not regress a terminal attempt when a stale response reports it running', async () => {\n    const tx = {\n      jobAttempt: { findUnique: vi.fn().mockResolvedValue({ status: 'SUCCEEDED' }), upsert: vi.fn().mockResolvedValue({}) },\n      streamMetricObservation: { findFirst: vi.fn(), create: vi.fn() },\n    };\n    await persistProviderExecutionDetails(tx as never, { id: 'job-3', organizationId: 'org-1' }, { attempts: [{ attemptNumber: 1, status: 'running' }] }, new Date());\n    expect(tx.jobAttempt.upsert).toHaveBeenCalledWith(expect.objectContaining({ update: expect.objectContaining({ status: 'SUCCEEDED' }) }));\n  });\n\n  it('does not synthesize attempt or stream records when the provider omits them', async () => {
     const tx = {
-      jobAttempt: { upsert: vi.fn() },
+      jobAttempt: { findUnique: vi.fn().mockResolvedValue(null), upsert: vi.fn() },
       streamMetricObservation: { findFirst: vi.fn(), create: vi.fn() },
     };
     const result = await persistProviderExecutionDetails(
