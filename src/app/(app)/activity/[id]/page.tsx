@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Activity, Database, HardDrive, Gauge, RefreshCw, AlertTriangle } from 'lucide-react';
 
 type Metrics = { bytesSynced: string | number | null; rowsSynced: string | number | null; durationSeconds: number | null; startedAt: string | null };
 type Sample = { at: number; bytes: bigint | null; rows: bigint | null };
 type ApiSample = { at: string; bytes: string | number | null; rows: string | number | null };
+type ExecutionHistory = { attempts?: Array<{ attemptNumber: number; status: string; startedAt: string | null; finishedAt: string | null; bytesSynced: string | null; rowsSynced: string | null; errorSummary: string | null }>; streamMetrics?: Array<{ attemptNumber: number | null; streamName: string; namespace: string | null; metricKey: string; numericValue: string | null; unit: string | null; observedAt: string }> };
 type Payload = { job?: any; metrics?: Metrics; origin?: string; warning?: string; sampledAt?: string | null; samples?: ApiSample[]; metricQuality?: Record<string, string> };
 
 function counter(value: string | number | null | undefined): bigint | null {
@@ -69,11 +70,14 @@ function Sparkline({ values, label, suffix }: { values: number[]; label: string;
 
 export default function JobMonitorPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const id = params.id;
   const [payload, setPayload] = useState<Payload>({});
   const [samples, setSamples] = useState<Sample[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [executionHistory, setExecutionHistory] = useState<ExecutionHistory>({});
+  const [retrying, setRetrying] = useState(false);
 
   const poll = useCallback(async () => {
     try {
@@ -82,6 +86,8 @@ export default function JobMonitorPage() {
       if (!response.ok) throw new Error(result.error?.message ?? 'Unable to fetch migration metrics');
       setPayload(result);
       setError(result.warning ?? '');
+      const historyResponse = await fetch('/api/jobs/' + encodeURIComponent(id) + '/metrics?limit=250', { cache: 'no-store' });
+      if (historyResponse.ok) setExecutionHistory(await historyResponse.json());
       const history = Array.isArray(result.samples) ? result.samples as ApiSample[] : [];
       setSamples(history.map(sample => ({
         at: new Date(sample.at).getTime(),
@@ -102,6 +108,26 @@ export default function JobMonitorPage() {
     }, 5000);
     return () => window.clearInterval(timer);
   }, [poll, payload.job?.status]);
+
+  const retryMigration = useCallback(async () => {
+    if (retrying) return;
+    setRetrying(true);
+    setError('');
+    try {
+      const response = await fetch('/api/jobs/' + encodeURIComponent(id) + '/retry', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+        body: JSON.stringify({}),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error?.message ?? 'Could not retry migration.');
+      router.push('/activity/' + encodeURIComponent(result.job.id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not retry migration.');
+    } finally {
+      setRetrying(false);
+    }
+  }, [id, retrying, router]);
 
   const metrics = payload.metrics;
   const status = String(payload.job?.status ?? 'PENDING');
@@ -125,7 +151,7 @@ export default function JobMonitorPage() {
     <Link href="/activity" className="btn"><ArrowLeft size={14}/> Back to activity</Link>
     <div className="flex flex-wrap justify-between items-start gap-3">
       <div><div className="text-xs muted font-semibold">WORKSPACE / ACTIVITY / LIVE MONITOR</div><h1 className="text-2xl font-bold mt-1">Migration monitor</h1><p className="text-sm muted mt-1">{payload.job?.pipeline?.name ?? 'Data sync'} · Job {payload.job?.externalJobId ?? id}</p></div>
-      <div className="flex items-center gap-2 text-xs rounded-full border px-3 py-2"><span className={'inline-block w-2 h-2 rounded-full ' + (terminal ? 'bg-slate-400' : 'bg-emerald-500 animate-pulse')}/><span className="capitalize font-semibold">{statusLabel}</span><span className="muted">· {loading ? 'Connecting' : '5s refresh'}</span><button className="ml-1" title="Refresh now" onClick={() => void poll()}><RefreshCw size={13}/></button></div>
+      <div className="flex items-center gap-2 text-xs rounded-full border px-3 py-2"><span className={'inline-block w-2 h-2 rounded-full ' + (terminal ? 'bg-slate-400' : 'bg-emerald-500 animate-pulse')}/><span className="capitalize font-semibold">{statusLabel}</span><span className="muted">· {loading ? 'Connecting' : '5s refresh'}</span><button className="ml-1" title="Refresh now" onClick={() => void poll()}><RefreshCw size={13}/></button>{['FAILED', 'INCOMPLETE'].includes(status) && <button className="btn ml-2" disabled={retrying} onClick={() => void retryMigration()}>{retrying ? 'Starting retry…' : 'Retry migration'}</button>}</div>
     </div>
 
     {error && <div className="surface p-3 text-sm flex gap-2 items-start"><AlertTriangle size={15}/><span>{error} {payload.origin === 'local_snapshot' ? 'Showing the last persisted state; live metrics are unavailable.' : ''}</span></div>}
@@ -156,5 +182,21 @@ export default function JobMonitorPage() {
       <div><span className="muted">Records metric quality</span><p className="mt-1">{payload.metricQuality?.rowsSynced ?? 'Previously persisted / unknown'}</p></div>
       <div><span className="muted">Bytes metric quality</span><p className="mt-1">{payload.metricQuality?.bytesSynced ?? 'Previously persisted / unknown'}</p></div>
     </div></section>
+
+    <section className="grid gap-4 lg:grid-cols-2">
+      <div className="surface p-5 space-y-3">
+        <div><h2 className="font-semibold">Execution attempts</h2><p className="text-xs muted mt-1">Only attempts returned by the provider are listed. Retry runs are linked separately.</p></div>
+        {executionHistory.attempts?.length ? executionHistory.attempts.map(attempt => <div key={attempt.attemptNumber} className="rounded-lg border p-3 text-sm" style={{ borderColor: 'var(--line)' }}>
+          <div className="flex justify-between gap-2"><strong>Attempt {attempt.attemptNumber}</strong><span className="capitalize">{attempt.status.toLowerCase()}</span></div>
+          <p className="text-xs muted mt-1">{attempt.startedAt ? new Date(attempt.startedAt).toLocaleString() : 'Start not reported'}{attempt.finishedAt ? ' – ' + new Date(attempt.finishedAt).toLocaleString() : ''}</p>
+          <p className="text-xs mt-2">Records: {formatNumber(attempt.rowsSynced)} · Bytes: {formatBytes(attempt.bytesSynced)}</p>
+          {attempt.errorSummary && <p className="text-xs mt-2 text-red-500">{attempt.errorSummary}</p>}
+        </div>) : <p className="text-sm muted">Attempt-level details are not reported by the connected provider response yet.</p>}
+      </div>
+      <div className="surface p-5 space-y-3">
+        <div><h2 className="font-semibold">Stream-level metrics</h2><p className="text-xs muted mt-1">Per-stream committed and emitted counters when supplied by Airbyte.</p></div>
+        {executionHistory.streamMetrics?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Stream</th><th className="py-2">Metric</th><th className="py-2 text-right">Value</th></tr></thead><tbody>{executionHistory.streamMetrics.map((item, index) => <tr key={item.attemptNumber + ':' + item.streamName + ':' + item.metricKey + ':' + item.observedAt + ':' + index} className="border-t" style={{ borderColor: 'var(--line)' }}><td className="py-2"><div className="font-medium">{item.streamName}</div><div className="muted">{item.namespace ?? 'Default namespace'} · attempt {item.attemptNumber ?? '—'}</div></td><td className="py-2">{item.metricKey.replaceAll('_', ' ')}</td><td className="py-2 text-right tabular-nums">{formatNumber(item.numericValue)} {item.unit ?? ''}</td></tr>)}</tbody></table></div> : <p className="text-sm muted">Stream-level metrics are not reported by this provider response. No stream values have been inferred from job totals.</p>}
+      </div>
+    </section>
   </main>;
 }
