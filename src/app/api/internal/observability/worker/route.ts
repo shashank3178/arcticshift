@@ -8,6 +8,7 @@ import {
   parseProviderDate,
   parseProviderJobStatus,
 } from '@/lib/observability/airbyte';
+import { persistProviderExecutionDetails } from '@/lib/observability/provider-details';
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -245,6 +246,7 @@ async function reconcileJobs() {
         });
         await persistMetric(tx, job, 'bytes_synced', bytes, 'bytes', 'PROVIDER_API', observedAt);
         await persistMetric(tx, job, 'rows_synced', rows, 'records', 'PROVIDER_API', observedAt);
+        await persistProviderExecutionDetails(tx, job, remote, observedAt);
       });
       await db.providerCapability.upsert({
         where: { installationId_capabilityKey: { installationId, capabilityKey: 'job_detail_read' } },
