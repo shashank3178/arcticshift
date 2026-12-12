@@ -39,3 +39,5 @@ jobs:
       - run: npx prisma migrate deploy
       - run: npm test
       - run: npm run build
+      - run: docker build --target migrator -t arcticshift-migrate:ci .
+      - run: docker build --target runner -t arcticshift:ci .
