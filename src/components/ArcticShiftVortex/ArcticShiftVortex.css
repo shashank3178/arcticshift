@@ -99,7 +99,7 @@
   align-items: center;
   justify-content: center;
   gap: 1.25rem;
-  margin-top: 2rem;
+  margin-top: 0.85rem;
   min-height: 46px;
   padding: 0 1.25rem;
   border: 1px solid rgba(255,255,255,.28);
@@ -121,5 +121,5 @@
   outline-offset: 4px;
 }
 @media (max-width: 480px) {
-  .asv__cta { margin-top: 1.5rem; }
+  .asv__cta { margin-top: 0.75rem; }
 }
