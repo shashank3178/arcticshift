@@ -23,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     include: { pipeline: true },
   });
   if (!submission) return apiError('SYNC_SUBMISSION_NOT_FOUND', 'The sync submission was not found in this workspace.', 404);
-  if (!['SUBMITTING', 'UNKNOWN'].includes(submission.status)) {
+  if (submission.status !== 'UNKNOWN') {
     return apiError('SYNC_SUBMISSION_NOT_RESOLVABLE', 'Only unresolved submissions can be manually reconciled.', 409);
   }
 
@@ -31,13 +31,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const externalJobId = parsed.data.externalJobId;
     const updated = await db.$transaction(async tx => {
       const result = await tx.syncSubmission.updateMany({
-        where: { id: submission.id, organizationId: auth.org.id, status: { in: ['SUBMITTING', 'UNKNOWN'] } },
+        where: { id: submission.id, organizationId: auth.org.id, status: 'UNKNOWN' },
         data: {
           status: 'UNKNOWN',
           externalJobId,
           externalJobIdVerified: false,
           errorSummary: 'An administrator supplied the provider job ID. Automated reconciliation will verify and attach it.',
-          lastCheckedAt: new Date(),
+          lastCheckedAt: null,
         },
       });
       if (!result.count) return false;
