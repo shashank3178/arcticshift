@@ -1,0 +1,59 @@
+name: Live Airbyte acceptance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-airbyte-acceptance
+  cancel-in-progress: false
+
+jobs:
+  airbyte-e2e:
+    name: Real Airbyte end-to-end scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: airbyte-e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate required secrets
+        env:
+          BASE_URL: ${{ secrets.ARCTICSHIFT_BASE_URL }}
+          SESSION_COOKIE: ${{ secrets.ARCTICSHIFT_SESSION_COOKIE }}
+          SUCCESS_PIPELINE: ${{ secrets.ARCTICSHIFT_SUCCESS_PIPELINE_ID }}
+          FAILURE_PIPELINE: ${{ secrets.ARCTICSHIFT_FAILURE_PIPELINE_ID }}
+          CANCEL_PIPELINE: ${{ secrets.ARCTICSHIFT_CANCEL_PIPELINE_ID }}
+          INSTALLATION: ${{ secrets.ARCTICSHIFT_INSTALLATION_ID }}
+          WEBHOOK_SECRET: ${{ secrets.ARCTICSHIFT_WEBHOOK_SECRET }}
+          CRON_SECRET: ${{ secrets.ARCTICSHIFT_CRON_SECRET }}
+          ALLOW_DESTRUCTIVE: ${{ vars.ARCTICSHIFT_E2E_ALLOW_DESTRUCTIVE }}
+        run: |
+          set -euo pipefail
+          for name in BASE_URL SESSION_COOKIE SUCCESS_PIPELINE FAILURE_PIPELINE CANCEL_PIPELINE INSTALLATION WEBHOOK_SECRET CRON_SECRET; do
+            if [ -z "${!name}" ]; then echo "::error::Missing required secret for ${name}"; exit 1; fi
+          done
+          if [ "$ALLOW_DESTRUCTIVE" != "true" ]; then
+            echo "::error::Set environment variable ARCTICSHIFT_E2E_ALLOW_DESTRUCTIVE=true after provisioning a disposable test workspace."
+            exit 1
+          fi
+      - name: Run real-provider acceptance suite
+        env:
+          ARCTICSHIFT_BASE_URL: ${{ secrets.ARCTICSHIFT_BASE_URL }}
+          ARCTICSHIFT_SESSION_COOKIE: ${{ secrets.ARCTICSHIFT_SESSION_COOKIE }}
+          ARCTICSHIFT_SUCCESS_PIPELINE_ID: ${{ secrets.ARCTICSHIFT_SUCCESS_PIPELINE_ID }}
+          ARCTICSHIFT_FAILURE_PIPELINE_ID: ${{ secrets.ARCTICSHIFT_FAILURE_PIPELINE_ID }}
+          ARCTICSHIFT_CANCEL_PIPELINE_ID: ${{ secrets.ARCTICSHIFT_CANCEL_PIPELINE_ID }}
+          ARCTICSHIFT_INSTALLATION_ID: ${{ secrets.ARCTICSHIFT_INSTALLATION_ID }}
+          ARCTICSHIFT_WEBHOOK_SECRET: ${{ secrets.ARCTICSHIFT_WEBHOOK_SECRET }}
+          ARCTICSHIFT_CRON_SECRET: ${{ secrets.ARCTICSHIFT_CRON_SECRET }}
+          ARCTICSHIFT_SUCCESS_CONNECTION_ID: ${{ secrets.ARCTICSHIFT_SUCCESS_CONNECTION_ID }}
+          ARCTICSHIFT_EXPECTED_BYTES: ${{ vars.ARCTICSHIFT_EXPECTED_BYTES }}
+          ARCTICSHIFT_EXPECTED_ROWS: ${{ vars.ARCTICSHIFT_EXPECTED_ROWS }}
+          ARCTICSHIFT_E2E_ALLOW_DESTRUCTIVE: ${{ vars.ARCTICSHIFT_E2E_ALLOW_DESTRUCTIVE }}
+          ARCTICSHIFT_E2E_TIMEOUT_MS: ${{ vars.ARCTICSHIFT_E2E_TIMEOUT_MS }}
+        run: npm run test:airbyte:e2e
