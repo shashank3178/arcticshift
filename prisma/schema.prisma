@@ -242,6 +242,7 @@ model JobRun {
   attemptNumber  Int       @default(1)
   retryOfJobId   String?
   retryKey       String?   @unique
+  requestKey     String?   @unique
   createdAt      DateTime  @default(now())
 
   organization  Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
