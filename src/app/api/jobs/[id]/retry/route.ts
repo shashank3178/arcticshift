@@ -58,7 +58,8 @@ export async function POST(request: Request, { params }: Context) {
     // Serialize retry/start operations for this pipeline. Holding the row lock
     // across provider submission prevents concurrent requests from starting duplicates.
     const result = await db.$transaction(async tx => {
-      await tx.$queryRaw`SELECT "id" FROM "Pipeline" WHERE "id" = ${original.pipelineId} FOR UPDATE`;
+      const lockedPipeline = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Pipeline" WHERE "id" = ${original.pipelineId} FOR UPDATE`;
+      if (!lockedPipeline.length) throw new Error("The pipeline was removed before the retry could start.");
       const replay = await tx.jobRun.findFirst({
         where: { requestKey: idempotencyKey, organizationId: auth.org.id },
         include: { pipeline: { select: { id: true, name: true } } },
