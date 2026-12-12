@@ -9,7 +9,7 @@ function redactPayload(value: unknown, depth = 0): unknown {
   if (Array.isArray(value)) return value.slice(0, 500).map(item => redactPayload(item, depth + 1));
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value as Record<string, unknown>)
-      .filter(([key]) => !/(password|secret|token|authorization|credential)/i.test(key))
+      .filter(([key]) => !/(password|secret|token|authorization|credential|api[_-]?key|private[_-]?key)/i.test(key))
       .slice(0, 500)
       .map(([key, item]) => [key, redactPayload(item, depth + 1)]));
   }
@@ -76,9 +76,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ ins
   const headerEventId = request.headers.get('x-airbyte-event-id')?.trim();
   const payloadEventId = payload.id == null ? '' : String(payload.id).trim();
   const eventKey = (headerEventId || payloadEventId || createHash('sha256').update(raw).digest('hex')).slice(0, 200);
-  const eventType = String(payload.eventType ?? payload.type ?? payload.event ?? 'unknown').slice(0, 120);
   const data = (payload.data && typeof payload.data === 'object' ? payload.data : payload) as Record<string, unknown>;
-  const externalConnectionId = data.connectionId ?? data.connection_id;
+  const connection = data.connection && typeof data.connection === 'object'
+    ? data.connection as Record<string, unknown>
+    : {};
+  const eventType = String(
+    payload.eventType ?? payload.type ?? payload.event ??
+    (data.success === true ? 'sync_succeeded' : data.success === false ? 'sync_failed' : 'unknown')
+  ).slice(0, 120);
+  const externalConnectionId = connection.id ?? data.connectionId ?? data.connection_id;
   const externalJobId = data.jobId ?? data.job_id;
   const occurredAt = dateOf(payload.createdAt ?? payload.created_at ?? payload.eventDate ?? payload.event_date ?? payload.timestamp ?? data.createdAt);
   const safePayload = redactPayload(payload) as Prisma.InputJsonValue;
