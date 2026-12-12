@@ -20,9 +20,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   });
   if (!job) return apiError('JOB_NOT_FOUND', 'The migration run was not found in this workspace.', 404);
   if (!activeStatuses.includes(job.status)) {
-    return apiError('JOB_NOT_CANCELLABLE', 'Only pending or running migrations can be cancelled.', 409, {
-      currentStatus: job.status,
-    });
+    return apiError('JOB_NOT_CANCELLABLE', 'Only pending or running migrations can be cancelled.', 409);
   }
 
   try {
