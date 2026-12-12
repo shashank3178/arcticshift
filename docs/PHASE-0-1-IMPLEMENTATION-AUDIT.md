@@ -1,0 +1,102 @@
+# Phase 0–1 implementation audit
+
+**Branch:** `feat/arcticshift-vortex-hero`  
+**Scope:** Existing Airbyte data flow, metrics provenance, persistence, installation capability detection, and webhook ingestion.
+
+## Existing application data flow (audited)
+
+1. **Installation creation** — `src/app/(app)/connections/page.tsx` calls `POST /api/engine-installations`. The API normalizes Cloud/Core API base URLs, encrypts client credentials, and creates `EngineInstallation`.
+2. **Authentication and provider requests** — `src/lib/data-service/client.ts` obtains an application access token, caches it per installation, retries once after a 401, and makes server-side API calls.
+3. **Connectivity check** — `POST /api/engine-installations/[id]/test` reads the configured workspace and updates installation health timestamps.
+4. **Connector creation** — `POST /api/integrations` creates source/destination resources through the provider API and stores their external IDs locally.
+5. **Stream discovery** — `GET /api/integrations/streams` calls the stream-discovery endpoint; normal discovery may use provider cache, while explicit refresh bypasses it.
+6. **Pipeline creation/update** — `POST/PATCH /api/pipelines` writes provider connection configuration and stores local pipeline metadata/configuration.
+7. **Job start** — `POST /api/pipelines/[id]/run` posts a sync request and creates a local `JobRun` with PENDING status.
+8. **Activity list** — `GET /api/jobs` reads persisted local job rows. The activity page also requests detail for active jobs.
+9. **Job detail/metrics** — `GET /api/jobs/[id]` reads `jobs/{externalJobId}`, updates the local job row, and samples bytes/rows. The monitor derives throughput from adjacent samples.
+10. **Dashboard** — `src/app/(app)/dashboard/page.tsx` uses database counts and persisted job/audit records. The headline counts are database-backed, not hard-coded demo metrics.
+
+## Phase 0 findings
+
+### Real data and current limitations
+
+- The dashboard's project, integration, pipeline, active-job, success, and failure counts come from PostgreSQL.
+- Job list values come from `JobRun`; no hard-coded sample job rows were found in the audited dashboard/activity flow.
+- The monitor's fixed-width animated progress bar was synthetic. It did not represent a measured percentage.
+- Missing sample values were coerced to zero in the monitor's chart series and instantaneous throughput labels. This made unknown data appear as zero.
+- The monitor and activity page polled every second, causing repeated provider reads and database writes.
+- The job detail handler assumed `GET jobs/{id}` was supported on every configured installation. It did not persist endpoint capability state.
+- Job metric history was explicitly deleted after 24 hours by the job detail handler.
+- The legacy `JobMetricSample` schema stored only bytes, rows, and sample time; it did not record units, source, quality, or provider observation time.
+- Webhook/event ingestion was not present.
+- The integration client is server-side and token caching is already implemented; keep provider credentials out of browser code.
+- The current pipeline run endpoint uses a provider jobs POST operation. Its compatibility should be covered by a deployment-specific contract test; do not assume a matching GET operation exists simply because job creation succeeds.
+
+### Metrics currently available in the UI
+
+- Rows loaded: local `JobRun.rowsSynced`, populated from a job-detail response when that response contains `rowsSynced`.
+- Bytes transferred: local `JobRun.bytesSynced`, populated from a job-detail response when that response contains `bytesSynced`.
+- Duration: provider duration when parseable, otherwise a locally calculated elapsed duration for terminal jobs.
+- Rows/sec and bytes/sec: derived from two samples; not provider-native instantaneous rates.
+- Dashboard success/failure: counts of locally persisted `JobRun.status` values over all retained jobs, not a time-windowed success rate.
+- Exact completion percentage: not available because a trustworthy expected total is not stored. The UI now explicitly withholds it.
+
+## Phase 1 implementation
+
+### Database
+
+- Added `ProviderCapability`: per-installation capability status, check time, and structured evidence.
+- Added `ProviderEvent`: durable webhook event inbox with event deduplication, provider IDs, occurrence/receipt timestamps, raw sanitized JSON, and processing state.
+- Added `MetricObservation`: organization-scoped metric time series with decimal-safe values, units, native/derived source kind, quality, observation/ingestion times, calculation version, and dimensions.
+- Added nullable encrypted webhook secret to `EngineInstallation`.
+- Preserved `JobMetricSample` for backwards compatibility and historical data.
+- Added migration `20261212120000_observability_foundation`; existing job samples are not deleted.
+
+### Installation capability detection
+
+- Installation creation provisions a random 256-bit webhook secret and stores it encrypted.
+- The creation response returns a one-time webhook setup payload. The Connections page displays the URL and secret once with copy controls.
+- Connectivity test verifies token-authenticated workspace read and persists authentication/workspace/webhook-ingestion capabilities.
+- Job-detail and OpenTelemetry capabilities are not inferred from Cloud/Core deployment type. Job detail becomes AVAILABLE after a successful detail read; 405/501 marks it UNSUPPORTED. OpenTelemetry remains unknown until separately configured/verified.
+- The Connections page shows capability states returned by the installation API.
+
+### Event ingestion
+
+- Added `POST /api/webhooks/airbyte/[installationId]`.
+- Authenticates using the installation's encrypted random secret (URL token for webhook providers that only accept a URL; optional header for providers supporting custom headers).
+- Limits request body size, validates JSON object payloads, redacts sensitive-key fields, and persists event payloads.
+- Uses provider event ID where present, otherwise a deterministic SHA-256 payload key. Duplicate deliveries return accepted/duplicate without creating another event.
+- This route is an event inbox, not yet a job-state projection worker. Event normalization and reconciliation remain a follow-on implementation.
+
+### Job metrics and operator behavior
+
+- Successful job detail reads now create `MetricObservation` rows for reported bytes and rows, including units, source kind, quality, and observed timestamp.
+- Legacy job samples are retained indefinitely by this handler; no 24-hour deletion remains.
+- Sampling interval increased to five seconds.
+- 405/501 endpoint failures mark job-detail read as unsupported, and subsequent polls use the local persisted snapshot rather than repeatedly calling that endpoint.
+- Activity and monitor polling reduced from one second to five seconds.
+- Removed the synthetic progress bar and zero-filled missing metric points. Rates/charts now require two valid monotonic samples.
+
+## Remaining Phase 1 / next work
+
+1. Normalize known Airbyte webhook event types into job state and metric observations after confirming the actual payload contract for the configured Airbyte version.
+2. Add a scheduled reconciliation worker so missed webhooks can be recovered without relying on a browser being open.
+3. Add per-stream and attempt models once a supported attempt/stream-statistics payload is verified for each deployment.
+4. Add retention/rollup policy (rather than deleting raw history ad hoc) and protect large event payloads with stricter redaction/retention.
+5. Add integration tests for token refresh, capability state transitions, webhook auth/deduplication/redaction, out-of-order events, and metric persistence.
+6. Verify Prisma migration and typecheck/build in a real environment with database credentials. This repository edit session does not have the project's runtime secrets or database.
+
+## Operational setup
+
+- Apply the new migration with `npm run db:deploy` (or `npx prisma migrate deploy`).
+- Regenerate Prisma Client via `npm run db:generate`.
+- For newly created installations, copy the one-time webhook URL from Connections and configure it in Airbyte's webhook notification settings.
+- Existing installations have no webhook secret yet. Re-save/recreate them through a safe credential-rotation flow before enabling webhook delivery; do not invent a secret for an existing installation without returning it securely to the operator.
+- Test connectivity again after migration to populate capability results.
+
+## Explicit non-claims
+
+- Webhook ingestion currently stores events; it does not yet guarantee job status updates until a consumer/worker is added.
+- A workspace read does not prove job-detail, per-stream statistics, or OpenTelemetry support.
+- A provider API response sampled every five seconds is not necessarily changing every five seconds. UI freshness must use observation timestamps.
+- No application build, Prisma migration, or live Airbyte integration test has been executed in this repository-edit session.
