@@ -4,3 +4,12 @@ node_modules
 .env.*
 !.env.example
 coverage
+
+# Production state and secrets
+.env.production
+.env.production.*
+!.env.production.example
+backups/
+.deployment/
+*.dump
+*.dump.sha256
