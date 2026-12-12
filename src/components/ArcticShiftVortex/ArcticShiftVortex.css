@@ -65,7 +65,7 @@
 }
 
 @media (max-width: 700px) {
-  .asv__title { width: 92vw; font-size: clamp(1.75rem, 7.2vw, 3rem); line-height: 1.12; letter-spacing: -0.04em; }
+  .asv__logo { width: 68vw; max-width: 78vw; }\n  .asv__title { width: 92vw; font-size: clamp(1.75rem, 7.2vw, 3rem); line-height: 1.12; letter-spacing: -0.04em; }
   .asv__tagline { font-size: 0.82rem; }
 }
 
