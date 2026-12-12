@@ -43,10 +43,27 @@ export async function POST(request: Request, { params }: { params: Promise<{ ins
     return NextResponse.json({ error: 'Invalid webhook authentication.' }, { status: 401 });
   }
 
+  const maxPayloadBytes = 256 * 1024;
   const declaredLength = Number(request.headers.get('content-length') ?? 0);
-  if (declaredLength > 256 * 1024) return NextResponse.json({ error: 'Webhook payload exceeds 256 KB.' }, { status: 413 });
-  const raw = await request.text();
-  if (Buffer.byteLength(raw, 'utf8') > 256 * 1024) return NextResponse.json({ error: 'Webhook payload exceeds 256 KB.' }, { status: 413 });
+  if (declaredLength > maxPayloadBytes) return NextResponse.json({ error: 'Webhook payload exceeds 256 KB.' }, { status: 413 });
+  const reader = request.body?.getReader();
+  if (!reader) return NextResponse.json({ error: 'Webhook payload is required.' }, { status: 400 });
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > maxPayloadBytes) {
+      await reader.cancel();
+      return NextResponse.json({ error: 'Webhook payload exceeds 256 KB.' }, { status: 413 });
+    }
+    chunks.push(value);
+  }
+  const bodyBytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) { bodyBytes.set(chunk, offset); offset += chunk.byteLength; }
+  const raw = new TextDecoder().decode(bodyBytes);
   let payload: Record<string, unknown>;
   try {
     const parsed: unknown = JSON.parse(raw);
