@@ -7,12 +7,26 @@ import { InlineError } from '@/components/inline-error';
 
 function bytes(value: string | number | null | undefined) {
   if (value == null) return 'Size not reported';
-  const n = Number(value); if (!Number.isFinite(n)) return 'Size not reported';
+  if (typeof value === 'string' && /^\\d+$/.test(value)) {
+    let amount = BigInt(value);
+    if (amount === 0n) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    let index = 0;
+    while (amount >= 1024n && index < units.length - 1) { amount /= 1024n; index += 1; }
+    return amount.toString() + (index ? ' ' + units[index] : ' B');
+  }
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 'Size not reported';
   if (!n) return '0 B';
-  const units = ['B','KB','MB','GB','TB']; const i = Math.min(Math.floor(Math.log(n)/Math.log(1024)),4);
+  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']; const i = Math.min(Math.floor(Math.log(n)/Math.log(1024)),5);
   return (n/1024**i).toFixed(i ? 2 : 0)+' '+units[i];
 }
-function count(value: string | number | null | undefined) { return value == null ? 'Not reported' : new Intl.NumberFormat().format(Number(value)); }
+function count(value: string | number | null | undefined) {
+  if (value == null) return 'Not reported';
+  if (typeof value === 'string' && /^\\d+$/.test(value)) return new Intl.NumberFormat().format(BigInt(value));
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? new Intl.NumberFormat().format(parsed) : 'Not reported';
+}
 export default function Pipelines() {
  const [rows,setRows]=useState<any[]>([]),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState('');
  async function load(){try{const r=await fetch('/api/pipelines',{cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error?.message??'Unable to load pipelines.');const list=j.pipelines??[];setRows(list);setError('');return list;}catch(e){setError(e instanceof Error?e.message:'Unable to load pipelines.');return [];}}
