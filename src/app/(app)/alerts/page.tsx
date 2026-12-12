@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { AlertTriangle, Bell, Check, Clock3, Plus, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 
 type Rule = {
@@ -60,7 +61,7 @@ export default function AlertsPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function createRule(event: React.FormEvent) {
+  async function createRule(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError('');
     try {
       const response = await fetch('/api/alerts/rules', {
