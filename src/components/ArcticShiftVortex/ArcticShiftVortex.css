@@ -103,8 +103,8 @@
   min-height: 46px;
   padding: 0 1.25rem;
   border: 1px solid rgba(255,255,255,.28);
-  background: rgba(255,255,255,.94);
-  color: #09090b;
+  background: linear-gradient(110deg, #ff8a24 0%, #f05b78 48%, #8b5cf6 100%);
+  color: #ffffff;
   font-family: Arial, Helvetica, sans-serif;
   font-size: 12px;
   font-weight: 700;
@@ -112,9 +112,9 @@
   transition: filter .2s ease, box-shadow .2s ease;\n  box-shadow: 0 8px 28px rgba(156, 82, 205, .24);
 }
 .asv__cta:hover {
-  background: #dff7ff;
+  filter: brightness(1.08) saturate(1.08);
   border-color: rgba(255,255,255,.75);
-  transform: translateY(-1px);
+  box-shadow: 0 10px 30px rgba(156, 82, 205, .32);
 }
 .asv__cta:focus-visible {
   outline: 2px solid #67e8f9;
