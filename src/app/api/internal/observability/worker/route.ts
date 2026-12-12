@@ -248,6 +248,15 @@ async function reconcileJobs() {
         await persistMetric(tx, job, 'rows_synced', rows, 'records', 'PROVIDER_API', observedAt);
         await persistProviderExecutionDetails(tx, job, remote, observedAt);
       });
+      const executionDetails = await db.$transaction(tx => persistProviderExecutionDetails(tx, job, remote, observedAt));
+      for (const [capabilityKey, detected] of [['job_attempts', executionDetails.attempts > 0], ['stream_metrics', executionDetails.streamMetrics > 0]] as const) {
+        if (!detected) continue;
+        await db.providerCapability.upsert({
+          where: { installationId_capabilityKey: { installationId, capabilityKey } },
+          create: { installationId, capabilityKey, status: 'AVAILABLE', checkedAt: new Date(), details: { verifiedBy: 'scheduled provider job reconciliation' } },
+          update: { status: 'AVAILABLE', checkedAt: new Date(), details: { verifiedBy: 'scheduled provider job reconciliation' } },
+        });
+      }
       await db.providerCapability.upsert({
         where: { installationId_capabilityKey: { installationId, capabilityKey: 'job_detail_read' } },
         create: { installationId, capabilityKey: 'job_detail_read', status: 'AVAILABLE', checkedAt: new Date(), details: { verifiedBy: 'scheduled reconciliation' } },
