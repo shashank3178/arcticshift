@@ -248,6 +248,7 @@ model JobRun {
 
   @@unique([pipelineId, externalJobId])
   @@index([organizationId, status, createdAt])
+  @@index([status, createdAt])
 }
 
 model MetricObservation {
