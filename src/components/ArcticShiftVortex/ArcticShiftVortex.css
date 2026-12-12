@@ -52,7 +52,17 @@
   text-shadow: 0 0 40px rgba(0, 0, 0, 0.55);
   pointer-events: none;
 }
-.asv__logo {\n  display: block;\n  width: clamp(220px, 35vw, 520px);\n  max-width: 40vw;\n  height: auto;\n  object-fit: contain;\n  filter: drop-shadow(0 8px 28px rgba(0, 0, 0, 0.32));\n  pointer-events: none;\n}\n\n.asv__tagline {
+.asv__logo {
+  display: block;
+  width: clamp(220px, 35vw, 520px);
+  max-width: 40vw;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 28px rgba(0, 0, 0, 0.32));
+  pointer-events: none;
+}
+
+.asv__tagline {
   margin: 1.1em 0 0;
   font-family: "Inter", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
   font-weight: 400;
@@ -64,7 +74,8 @@
 }
 
 @media (max-width: 700px) {
-  .asv__logo { width: 68vw; max-width: 78vw; }\n  .asv__logo { width: 68vw; max-width: 78vw; }\n  .asv__title { width: 92vw; font-size: clamp(1.75rem, 7.2vw, 3rem); line-height: 1.12; letter-spacing: -0.04em; }
+  .asv__logo { width: 68vw; max-width: 78vw; }
+  .asv__title { width: 92vw; font-size: clamp(1.75rem, 7.2vw, 3rem); line-height: 1.12; letter-spacing: -0.04em; }
   .asv__tagline { font-size: 0.82rem; }
 }
 
