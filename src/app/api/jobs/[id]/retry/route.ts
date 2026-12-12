@@ -54,6 +54,7 @@ export async function POST(request: Request, { params }: Context) {
   }
 
   try {
+    const client = await engineFor(auth.org.id, original.pipeline.source.installationId);
     // Serialize retry/start operations for this pipeline. Holding the row lock
     // across provider submission prevents concurrent requests from starting duplicates.
     const result = await db.$transaction(async tx => {
@@ -70,7 +71,6 @@ export async function POST(request: Request, { params }: Context) {
       });
       if (active) throw Object.assign(new Error('A migration is already active for this pipeline.'), { code: 'SYNC_ALREADY_RUNNING' });
 
-      const client = await engineFor(auth.org.id, original.pipeline.source.installationId);
       const external = await client.request<{ jobId?: string | number }>('jobs', {
         method: 'POST',
         body: JSON.stringify({ connectionId: original.pipeline.externalConnectionId, jobType: 'sync' }),
