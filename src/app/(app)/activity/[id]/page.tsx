@@ -15,15 +15,28 @@ function numeric(value: string | number | null | undefined): number | null {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
-function formatBytes(value: number | null | undefined) {
+function formatBytes(value: number | string | null | undefined) {
   if (value == null) return 'Not reported';
-  if (value === 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
-  return (value / Math.pow(1024, index)).toFixed(index === 0 ? 0 : 2) + ' ' + units[index];
+  if (typeof value === 'string' && /^\\d+$/.test(value)) {
+    let amount = BigInt(value);
+    if (amount === 0n) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    let index = 0;
+    while (amount >= 1024n && index < units.length - 1) { amount /= 1024n; index += 1; }
+    return amount.toString() + (index ? ' ' + units[index] : ' B');
+  }
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 'Not reported';
+  if (number === 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  const index = Math.min(Math.floor(Math.log(number) / Math.log(1024)), units.length - 1);
+  return (number / Math.pow(1024, index)).toFixed(index === 0 ? 0 : 2) + ' ' + units[index];
 }
-function formatNumber(value: number | null | undefined) {
-  return value == null ? 'Not reported' : new Intl.NumberFormat().format(Math.round(value));
+function formatNumber(value: number | string | null | undefined) {
+  if (value == null) return 'Not reported';
+  if (typeof value === 'string' && /^\\d+$/.test(value)) return new Intl.NumberFormat().format(BigInt(value));
+  const number = Number(value);
+  return Number.isFinite(number) ? new Intl.NumberFormat().format(Math.round(number)) : 'Not reported';
 }
 function formatDuration(value: number | null | undefined) {
   if (value == null) return 'Not reported';
@@ -123,8 +136,8 @@ export default function JobMonitorPage() {
     </section>
 
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><Database size={14}/> Records reported</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatNumber(numeric(metrics?.rowsSynced))}</div><div className="text-xs muted mt-1">{rowsPerSecond == null ? 'Rate unavailable' : formatNumber(rowsPerSecond) + ' records/sec'}</div></div>
-      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><HardDrive size={14}/> Bytes reported</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatBytes(numeric(metrics?.bytesSynced))}</div><div className="text-xs muted mt-1">{bytesPerSecond == null ? 'Rate unavailable' : formatBytes(bytesPerSecond) + '/sec'}</div></div>
+      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><Database size={14}/> Records reported</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatNumber(metrics?.rowsSynced)}</div><div className="text-xs muted mt-1">{rowsPerSecond == null ? 'Rate unavailable' : formatNumber(rowsPerSecond) + ' records/sec'}</div></div>
+      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><HardDrive size={14}/> Bytes reported</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatBytes(metrics?.bytesSynced)}</div><div className="text-xs muted mt-1">{bytesPerSecond == null ? 'Rate unavailable' : formatBytes(bytesPerSecond) + '/sec'}</div></div>
       <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><Gauge size={14}/> Throughput</div><div className="text-2xl font-bold mt-2 tabular-nums">{bytesPerSecond == null ? 'Not available' : formatBytes(bytesPerSecond) + '/s'}</div><div className="text-xs muted mt-1">Calculated from successive provider observations</div></div>
       <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><Activity size={14}/> Duration</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatDuration(duration)}</div><div className="text-xs muted mt-1">Provider job runtime or elapsed time</div></div>
     </section>
