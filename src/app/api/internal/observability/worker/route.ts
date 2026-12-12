@@ -108,8 +108,10 @@ async function processEvents() {
       }
 
       const pipelineWhere = {
-        source: { installationId: event.installationId },
-        ...(normalized.connectionId ? { externalConnectionId: normalized.connectionId } : {}),
+        is: {
+          source: { is: { installationId: event.installationId } },
+          ...(normalized.connectionId ? { externalConnectionId: normalized.connectionId } : {}),
+        },
       };
       const job = await db.jobRun.findFirst({
         where: {
