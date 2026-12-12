@@ -22,9 +22,9 @@
 
 - The dashboard's project, integration, pipeline, active-job, success, and failure counts come from PostgreSQL.
 - Job list values come from `JobRun`; no hard-coded sample job rows were found in the audited dashboard/activity flow.
-- The monitor's fixed-width animated progress bar was synthetic. It did not represent a measured percentage.
+- The monitor and pipeline-list fixed-width animated progress bars were synthetic. They did not represent measured percentages.
 - Missing sample values were coerced to zero in the monitor's chart series and instantaneous throughput labels. This made unknown data appear as zero.
-- The monitor and activity page polled every second, causing repeated provider reads and database writes.
+- The monitor, activity page, and pipeline list polled every second, causing repeated provider reads and database writes.
 - The job detail handler assumed `GET jobs/{id}` was supported on every configured installation. It did not persist endpoint capability state.
 - Job metric history was explicitly deleted after 24 hours by the job detail handler.
 - The legacy `JobMetricSample` schema stored only bytes, rows, and sample time; it did not record units, source, quality, or provider observation time.
@@ -74,8 +74,8 @@
 - Legacy job samples are retained indefinitely by this handler; no 24-hour deletion remains.
 - Sampling interval increased to five seconds.
 - 405/501 endpoint failures mark job-detail read as unsupported, and subsequent polls use the local persisted snapshot rather than repeatedly calling that endpoint.
-- Activity and monitor polling reduced from one second to five seconds.
-- Removed the synthetic progress bar and zero-filled missing metric points. Rates/charts now require two valid monotonic samples.
+- Activity, monitor, and pipeline-list polling reduced from one second to five seconds; list views cap refresh fan-out to the latest 10 active jobs.
+- Removed synthetic progress bars from the monitor and pipeline list, and removed zero-filled missing metric points. Rates/charts now require two valid monotonic samples.
 
 ## Remaining Phase 1 / next work
 
