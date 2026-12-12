@@ -329,7 +329,7 @@ async function reconcileSyncSubmissions() {
           if (nested.jobType != null && String(nested.jobType).toLowerCase() !== 'sync') return null;
           if (!started || started.getTime() < submission.createdAt.getTime() - 120_000 || started.getTime() > Date.now() + 120_000) return null;
           return { ...nested, id: String(id), startTime: nested.startTime ?? nested.startedAt ?? nested.createdAt };
-        }).filter((value): value is Record<string, unknown> => value != null);
+        }).filter((value) => value !== null) as Record<string, unknown>[];
 
         if (candidates.length === 1) remoteJob = candidates[0];
         else {
