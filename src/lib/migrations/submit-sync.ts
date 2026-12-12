@@ -91,7 +91,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
   }
 
   const client = await engineFor(input.organizationId, pipeline.source.installationId);
-  let reservation;
+  let reservation: { record: Awaited<ReturnType<typeof db.syncSubmission.create>>; created: boolean };
   try {
     reservation = await db.$transaction(async tx => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Pipeline" WHERE "id" = ${pipeline.id} FOR UPDATE`;
@@ -102,7 +102,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
       });
       if (replay) {
         if (replay.pipelineId !== pipeline.id) throw new SyncSubmissionError('This idempotency key is already assigned to another pipeline.', 'IDEMPOTENCY_KEY_CONFLICT', 409);
-        return replay;
+        return { record: replay, created: false };
       }
 
       const legacyReplay = await tx.jobRun.findFirst({
@@ -130,7 +130,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
       });
       if (active) throw new SyncSubmissionError('A sync for this pipeline is already pending or running.', 'SYNC_ALREADY_RUNNING', 409, { jobId: active.id });
 
-      return tx.syncSubmission.create({
+      const record = await tx.syncSubmission.create({
         data: {
           organizationId: input.organizationId,
           pipelineId: pipeline.id,
@@ -140,6 +140,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
           status: 'SUBMITTING',
         },
       });
+      return { record, created: true };
     }, { maxWait: 10_000, timeout: 15_000 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -149,10 +150,11 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
     throw error;
   }
 
-  if (reservation.status !== 'SUBMITTING') {
+  if (!reservation.created) {
     const replay = await replaySubmission(input.organizationId, requestKey, pipeline.id);
     if (replay) return replay;
   }
+  const reservedRecord = reservation.record;
 
   let external: { jobId?: string | number };
   try {
@@ -167,7 +169,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
     const definiteRejection = error instanceof DataServiceApiError && error.status >= 400 && error.status < 500;
     const summary = (error instanceof Error ? error.message : 'Unknown provider submission error').slice(0, 1000);
     await db.syncSubmission.updateMany({
-      where: { id: reservation.id, status: 'SUBMITTING' },
+      where: { id: reservedRecord.id, status: 'SUBMITTING' },
       data: {
         status: definiteRejection ? 'REJECTED' : 'UNKNOWN',
         errorSummary: summary,
