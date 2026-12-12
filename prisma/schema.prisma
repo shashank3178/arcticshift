@@ -280,6 +280,7 @@ model SyncSubmission {
   kind           String               @default("RUN")
   retryOfJobId   String?
   externalJobId  String?
+  externalJobIdVerified Boolean @default(false)
   errorSummary   String?
   lastCheckedAt  DateTime?
   acceptedAt     DateTime?
