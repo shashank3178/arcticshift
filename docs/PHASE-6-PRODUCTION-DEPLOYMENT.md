@@ -9,7 +9,7 @@ This is an executable deployment path, not a claim that a VM, DNS, TLS certifica
 ## Included in this phase
 
 - Production Compose topology: PostgreSQL with persistent volume and health check, Next.js runner, Caddy automatic HTTPS reverse proxy, one-shot Prisma migrator, and a separate authenticated worker scheduler.
-- Immutable commit-tagged runner image pushed to GitHub Container Registry.
+- Immutable commit-tagged application runner and separate Prisma migrator images pushed to GitHub Container Registry.
 - Manually approved GitHub Actions deployment workflow with protected `production` environment and SSH host verification.
 - Host deployment script: pre-deploy database dump, pull immutable release, run `prisma migrate deploy`, restart app/scheduler, poll the in-container health endpoint, and revert app image to the prior release if health checks fail.
 - PostgreSQL custom-format backup, checksum validation, retention cleanup and an interactive restore script.
@@ -57,12 +57,12 @@ Create a GitHub Actions environment named `production`; require reviewers and re
 
 The SSH account needs access to Docker and `/opt/arcticshift`, plus a read-only Git deploy key for fetching the approved commit. Restrict its key and host firewall. On the VM, authenticate Docker to GHCR with a read-only package credential if the repository/package is private. The workflow uses its GitHub token to push the image. The workflow fetches and checks out the exact triggering commit on the host before invoking the deployment script.
 
-Run **Actions → Deploy production**, type `DEPLOY`, and approve the environment if required. The workflow builds an immutable image tagged with the commit SHA and invokes the host deploy script. The deployment host must have a Git checkout with an `origin` remote and a read-only deploy key. The workflow fetches and checks out the exact approved triggering commit before deploying; no branch tip is pulled implicitly.
+Run **Actions → Deploy production**, type `DEPLOY`, and approve the environment if required. The workflow builds the runner image tagged with the commit SHA plus a dedicated `-migrator` image, then invokes the host deploy script. The deployment host must have a Git checkout with an `origin` remote and a read-only deploy key. The workflow fetches and checks out the exact approved triggering commit before deploying; no branch tip is pulled implicitly.
 
 ## Database, migration and release sequence
 
 - PostgreSQL is a separate Compose service on a private network with a persistent named volume.
-- `scripts/deploy-production.sh` creates a pre-deploy custom-format dump, pulls the immutable app image, runs the migrator profile (`prisma migrate deploy`), then updates app and scheduler.
+- `scripts/deploy-production.sh` creates a pre-deploy custom-format dump, pulls the immutable app and migrator images, runs the migrator profile (`prisma migrate deploy`), then updates app, scheduler and proxy.
 - Do not use `prisma migrate reset` in production.
 - Prefer additive, backward-compatible migrations (expand → deploy compatible code → backfill → contract in a later release). App-image rollback does not reverse database migrations.
 - If a migration is not backward-compatible, stop and use the database restore runbook with the app stopped; assess data loss since the backup before restoring.
