@@ -55,7 +55,9 @@ jobs:
           HOST: ${{ secrets.PRODUCTION_HOST }}
           USER: ${{ secrets.PRODUCTION_USER }}
           IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           test -n "$HOST" && test -n "$USER"
-          ssh -i ~/.ssh/id_ed25519 "$USER@$HOST" "cd /opt/arcticshift && ./scripts/deploy-production.sh '$IMAGE'"
+          [[ "$SHA" =~ ^[a-f0-9]{40}$ ]]
+          ssh -i ~/.ssh/id_ed25519 "$USER@$HOST" "cd /opt/arcticshift && git fetch origin '$SHA' && git checkout --detach '$SHA' && ./scripts/deploy-production.sh '$IMAGE'"
