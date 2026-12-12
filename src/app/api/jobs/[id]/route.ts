@@ -102,14 +102,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         await tx.jobMetricSample.create({
           data: { jobId: job.id, sampledAt: now, bytesSynced: persistedBytes, rowsSynced: persistedRows },
         });
-        if (persistedBytes != null) {
+        if (persistedBytes != null && persistedBytes.toString().length <= 32) {
           await tx.metricObservation.create({ data: {
             organizationId: auth.org.id, jobId: job.id, metricKey: 'bytes_synced',
             numericValue: persistedBytes.toString(), unit: 'bytes', sourceKind: 'PROVIDER_API',
             quality: 'OBSERVED', observedAt: now,
           } });
         }
-        if (persistedRows != null) {
+        if (persistedRows != null && persistedRows.toString().length <= 32) {
           await tx.metricObservation.create({ data: {
             organizationId: auth.org.id, jobId: job.id, metricKey: 'rows_synced',
             numericValue: persistedRows.toString(), unit: 'records', sourceKind: 'PROVIDER_API',
