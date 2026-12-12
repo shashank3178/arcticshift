@@ -34,7 +34,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ ins
     return NextResponse.json({ error: 'Webhook endpoint is not configured.' }, { status: 404 });
   }
 
-  const supplied = request.headers.get('x-arcticshift-webhook-secret') ?? '';
+  const requestUrl = new URL(request.url);
+  const supplied = request.headers.get('x-arcticshift-webhook-secret') ?? requestUrl.searchParams.get('token') ?? '';
   const expected = decrypt(installation.encryptedWebhookSecret);
   const suppliedBuffer = Buffer.from(supplied);
   const expectedBuffer = Buffer.from(expected);
