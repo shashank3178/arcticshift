@@ -49,6 +49,7 @@ describe('Airbyte notification normalization', () => {
     expect(parseProviderCounter(-1)).toBeNull();
     expect(parseProviderCounter(1.5)).toBeNull();
     expect(parseProviderCounter('NaN')).toBeNull();
+    expect(parseProviderCounter(9_007_199_254_740_993)).toBeNull();
     expect(parseProviderCounter('9007199254740993')?.toString()).toBe('9007199254740993');
   });
 });
