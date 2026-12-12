@@ -28,7 +28,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     await Promise.all([
       saveCapability('authentication', 'AVAILABLE', { method: 'client_credentials', verified: true }),
       saveCapability('workspace_read', 'AVAILABLE', { workspaceId: installation.workspaceId, verified: true }),
-      saveCapability('webhook_ingest', 'AVAILABLE', { mechanism: 'ArcticShift webhook endpoint', verified: true }),
+      saveCapability('webhook_receiver', 'AVAILABLE', { mechanism: 'ArcticShift webhook endpoint', verified: true }),
     ]);
     await db.engineInstallation.updateMany({
       where: { id, organizationId: auth.org.id },
