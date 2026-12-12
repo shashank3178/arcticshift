@@ -13,13 +13,13 @@ type Payload = { job?: any; metrics?: Metrics; origin?: string; warning?: string
 
 function counter(value: string | number | null | undefined): bigint | null {
   if (value == null) return null;
-  if (typeof value === 'string' && /^\\d+$/.test(value)) return BigInt(value);
+  if (typeof value === 'string' && /^\d+$/.test(value)) return BigInt(value);
   if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
   return null;
 }
 function formatBytes(value: number | string | null | undefined) {
   if (value == null) return 'Not reported';
-  if (typeof value === 'string' && /^\\d+$/.test(value)) {
+  if (typeof value === 'string' && /^\d+$/.test(value)) {
     let amount = BigInt(value);
     if (amount === 0n) return '0 B';
     const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
@@ -36,7 +36,7 @@ function formatBytes(value: number | string | null | undefined) {
 }
 function formatNumber(value: number | string | null | undefined) {
   if (value == null) return 'Not reported';
-  if (typeof value === 'string' && /^\\d+$/.test(value)) return new Intl.NumberFormat().format(BigInt(value));
+  if (typeof value === 'string' && /^\d+$/.test(value)) return new Intl.NumberFormat().format(BigInt(value));
   const number = Number(value);
   return Number.isFinite(number) ? new Intl.NumberFormat().format(Math.round(number)) : 'Not reported';
 }
