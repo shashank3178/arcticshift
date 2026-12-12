@@ -84,7 +84,7 @@ The repository CI workflow runs Prisma client generation/typecheck, deploys migr
 
 - No production database, Auth0 tenant, Airbyte credentials or deployment target are available to this repository editing session. No production deployment or live end-to-end migration is claimed.
 - Stream and attempt metric extraction must be verified against actual Cloud and Self-Managed response fixtures. If a deployment returns a different envelope, add a captured, redacted fixture and a parser test before changing capability state.
-- The current implementation does not provide a distributed queue, dead-letter UI, operator replay UI, or alerting integration. The database inbox and scheduled worker provide bounded recovery, not a full message-broker guarantee.
+- The current implementation does not provide a distributed queue, dead-letter UI, or operator replay UI. The database inbox and scheduled worker provide bounded recovery, not a full message-broker guarantee. Phase 4 adds in-app alerts; external email/chat/on-call delivery channels are not configured.
 - A provider submission can be ambiguous if the HTTP request times out after Airbyte accepted it but before ArcticShift received the job ID. Inspect provider recent jobs before manually retrying such a case.
 - Automated browser E2E and multi-tenant database integration tests still need to be run in an environment with the required secrets and services. CI's unit/typecheck/build/migration workflow is not a substitute for those tests.
 - Production hardening still requires deployment-specific network egress policy for Self-Managed endpoints, secret rotation procedures, monitoring/alerting, backups and restore drills.
