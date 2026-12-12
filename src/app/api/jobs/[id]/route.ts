@@ -1,6 +1,7 @@
 import { requireOrg } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { DataServiceApiError, engineFor } from '@/lib/data-service/client';
+import { parseProviderCounter } from '@/lib/observability/airbyte';
 import { NextResponse } from 'next/server';
 
 const terminalStatuses = ['SUCCEEDED', 'FAILED', 'CANCELLED', 'INCOMPLETE'];
@@ -23,10 +24,8 @@ function durationSeconds(value: unknown): number | null {
   if (!iso) return null;
   return Math.round(Number(iso[1] ?? 0) * 3600 + Number(iso[2] ?? 0) * 60 + Number(iso[3] ?? 0));
 }
-function metricOf(value: unknown): number | null {
-  if (value == null || value === '') return null;
-  const parsed = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+function metricOf(value: unknown): bigint | null {
+  return parseProviderCounter(value);
 }
 function dateOf(value: unknown): Date | null {
   if (!value) return null;
@@ -78,8 +77,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       ?? (terminal && startedAt && finishedAt ? Math.max(0, Math.round((finishedAt.getTime() - startedAt.getTime()) / 1000)) : job.duration);
     const bytesSynced = metricOf(remote.bytesSynced);
     const rowsSynced = metricOf(remote.rowsSynced);
-    const persistedBytes = bytesSynced == null ? job.bytesSynced : BigInt(Math.floor(bytesSynced));
-    const persistedRows = rowsSynced == null ? job.rowsSynced : BigInt(Math.floor(rowsSynced));
+    const persistedBytes = bytesSynced == null ? job.bytesSynced : bytesSynced;
+    const persistedRows = rowsSynced == null ? job.rowsSynced : rowsSynced;
 
     const updated = await db.jobRun.update({
       where: { id: job.id },
