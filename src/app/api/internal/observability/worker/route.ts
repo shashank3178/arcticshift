@@ -346,6 +346,13 @@ async function reconcileSyncSubmissions() {
       }
 
       const externalId = remoteJob?.id ?? remoteJob?.jobId;
+      const returnedConnectionId = remoteJob?.connectionId;
+      if (submission.externalJobId && returnedConnectionId != null && String(returnedConnectionId) !== submission.pipeline.externalConnectionId) {
+        throw new Error('The supplied provider job belongs to a different connection; automatic recovery was withheld.');
+      }
+      if (submission.externalJobId && returnedConnectionId == null) {
+        throw new Error('The provider job detail response omitted its connection ID; manual recovery requires verifiable connection ownership.');
+      }
       if (externalId == null) {
         await db.syncSubmission.updateMany({
           where: { id: submission.id, status: { in: ['SUBMITTING', 'UNKNOWN'] } },
