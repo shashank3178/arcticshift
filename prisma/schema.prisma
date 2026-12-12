@@ -166,11 +166,14 @@ model ProviderEvent {
   payload              Json
   processedAt          DateTime?
   processingError      String?
+  processingAttempts   Int      @default(0)
+  processingStartedAt  DateTime?
 
   installation EngineInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
 
   @@unique([installationId, eventKey])
   @@index([installationId, receivedAt])
+  @@index([processedAt, receivedAt])
   @@index([externalJobId])
 }
 
