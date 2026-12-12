@@ -42,7 +42,7 @@ export default function ActivityPage() {
       polling.current = true;
       try {
         const list = await load();
-        const active = list.filter((job: any) => ['PENDING', 'QUEUED', 'RUNNING'].includes(job.status));
+        const active = list.filter((job: any) => ['PENDING', 'QUEUED', 'RUNNING'].includes(job.status)).slice(0, 10);
         if (active.length) {
           await Promise.all(active.map((job: any) =>
             fetch('/api/jobs/' + encodeURIComponent(job.id), { cache: 'no-store' }).catch(() => null),
