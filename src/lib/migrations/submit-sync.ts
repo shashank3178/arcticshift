@@ -157,6 +157,7 @@ export async function submitPipelineSync(input: SubmitSyncInput) {
   if (!reservation.created) {
     const replay = await replaySubmission(input.organizationId, requestKey, pipeline.id);
     if (replay) return replay;
+    throw new SyncSubmissionError('The prior reservation no longer exists. Start a new request with a fresh idempotency key.', 'SYNC_SUBMISSION_RESERVATION_MISSING', 409);
   }
   const reservedRecord = reservation.record;
 
