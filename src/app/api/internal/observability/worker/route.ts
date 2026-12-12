@@ -432,6 +432,198 @@ async function reconcileSyncSubmissions() {
   return { candidates: submissions.length, checked, recovered, unresolved };
 }
 
+
+type AlertTrigger = {
+  dedupeKey: string;
+  pipelineId?: string;
+  jobId?: string;
+  title: string;
+  description: string;
+  context?: Record<string, unknown>;
+};
+
+function median(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  if (!sorted.length) return 0;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+async function evaluateAlerts() {
+  const rules = await db.alertRule.findMany({ where: { enabled: true }, take: 250 });
+  let evaluated = 0;
+  let opened = 0;
+  let refreshed = 0;
+  let resolved = 0;
+
+  for (const rule of rules) {
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - Math.max(1, rule.windowMinutes) * 60_000);
+    const pipelines = await db.pipeline.findMany({
+      where: { organizationId: rule.organizationId, ...(rule.pipelineId ? { id: rule.pipelineId } : {}) },
+      select: { id: true, name: true },
+      take: 100,
+    });
+    const triggers: AlertTrigger[] = [];
+
+    if (rule.type === 'REPEATED_FAILURES') {
+      for (const pipeline of pipelines) {
+        const failures = await db.jobRun.findMany({
+          where: { organizationId: rule.organizationId, pipelineId: pipeline.id, status: { in: ['FAILED', 'INCOMPLETE'] }, createdAt: { gte: cutoff } },
+          orderBy: { createdAt: 'desc' }, take: Math.min(100, Math.max(rule.threshold, 1)),
+          select: { id: true, errorSummary: true, createdAt: true },
+        });
+        if (failures.length >= rule.threshold) triggers.push({
+          dedupeKey: `repeated-failures:${rule.id}:${pipeline.id}`,
+          pipelineId: pipeline.id,
+          jobId: failures[0].id,
+          title: `Repeated migration failures: ${pipeline.name}`,
+          description: `${failures.length} failed or incomplete runs were recorded in the last ${rule.windowMinutes} minutes.`,
+          context: { failureCount: failures.length, windowMinutes: rule.windowMinutes, recentErrors: failures.slice(0, 3).map(item => item.errorSummary).filter(Boolean) },
+        });
+      }
+    }
+
+    if (rule.type === 'NO_SUCCESS') {
+      for (const pipeline of pipelines) {
+        const [latestJob, latestSuccess] = await Promise.all([
+          db.jobRun.findFirst({ where: { organizationId: rule.organizationId, pipelineId: pipeline.id }, orderBy: { createdAt: 'desc' }, select: { id: true, createdAt: true } }),
+          db.jobRun.findFirst({ where: { organizationId: rule.organizationId, pipelineId: pipeline.id, status: 'SUCCEEDED' }, orderBy: { finishedAt: 'desc' }, select: { id: true, finishedAt: true } }),
+        ]);
+        if (latestJob && (!latestSuccess || (latestSuccess.finishedAt ?? latestSuccess.createdAt) < cutoff)) triggers.push({
+          dedupeKey: `no-success:${rule.id}:${pipeline.id}`,
+          pipelineId: pipeline.id,
+          jobId: latestJob.id,
+          title: `No successful migration: ${pipeline.name}`,
+          description: `No successful run has been recorded within the last ${rule.windowMinutes} minutes.`,
+          context: { windowMinutes: rule.windowMinutes, lastSuccessfulAt: latestSuccess?.finishedAt?.toISOString() ?? null },
+        });
+      }
+    }
+
+    if (rule.type === 'LONG_RUNNING' || rule.type === 'STALE_TELEMETRY') {
+      const jobs = await db.jobRun.findMany({
+        where: {
+          organizationId: rule.organizationId,
+          ...(rule.pipelineId ? { pipelineId: rule.pipelineId } : {}),
+          status: { in: [...activeStatuses] },
+          startedAt: { lt: cutoff },
+        },
+        include: { pipeline: { select: { name: true } } },
+        take: 100,
+      });
+      for (const job of jobs) {
+        if (rule.type === 'LONG_RUNNING') triggers.push({
+          dedupeKey: `long-running:${rule.id}:${job.id}`,
+          pipelineId: job.pipelineId, jobId: job.id,
+          title: `Migration running unusually long: ${job.pipeline.name}`,
+          description: `This migration has been active for longer than ${rule.windowMinutes} minutes.`,
+          context: { jobStatus: job.status, startedAt: job.startedAt?.toISOString() ?? null },
+        });
+        else {
+          const latest = await db.metricObservation.findFirst({
+            where: { organizationId: rule.organizationId, jobId: job.id },
+            orderBy: { observedAt: 'desc' }, select: { observedAt: true, metricKey: true },
+          });
+          if (!latest || latest.observedAt < cutoff) triggers.push({
+            dedupeKey: `stale-telemetry:${rule.id}:${job.id}`,
+            pipelineId: job.pipelineId, jobId: job.id,
+            title: `Migration telemetry is stale: ${job.pipeline.name}`,
+            description: latest
+              ? `No provider metric has been observed for at least ${rule.windowMinutes} minutes.`
+              : 'This active migration has not produced a persisted metric observation.',
+            context: { lastObservedAt: latest?.observedAt.toISOString() ?? null },
+          });
+        }
+      }
+    }
+
+    if (rule.type === 'THROUGHPUT_REGRESSION') {
+      const jobs = await db.jobRun.findMany({
+        where: { organizationId: rule.organizationId, ...(rule.pipelineId ? { pipelineId: rule.pipelineId } : {}), status: { in: [...activeStatuses] } },
+        include: { pipeline: { select: { name: true } } },
+        take: 100,
+      });
+      for (const job of jobs) {
+        const samples = await db.metricObservation.findMany({
+          where: { organizationId: rule.organizationId, jobId: job.id, metricKey: 'bytes_synced', quality: 'OBSERVED', numericValue: { not: null } },
+          orderBy: { observedAt: 'desc' }, take: 8,
+          select: { numericValue: true, observedAt: true },
+        });
+        const chronological = samples.reverse().map(sample => ({ value: Number(sample.numericValue), time: sample.observedAt.getTime() }));
+        const rates: number[] = [];
+        for (let index = 1; index < chronological.length; index += 1) {
+          const elapsed = (chronological[index].time - chronological[index - 1].time) / 1000;
+          const delta = chronological[index].value - chronological[index - 1].value;
+          if (elapsed > 0 && delta >= 0 && Number.isFinite(delta / elapsed)) rates.push(delta / elapsed);
+        }
+        if (rates.length < 4) continue;
+        const baseline = median(rates.slice(0, -1));
+        const latestRate = rates[rates.length - 1];
+        const dropPercent = baseline > 0 ? (1 - latestRate / baseline) * 100 : 0;
+        if (baseline > 0 && dropPercent >= rule.threshold) triggers.push({
+          dedupeKey: `throughput-regression:${rule.id}:${job.id}`,
+          pipelineId: job.pipelineId, jobId: job.id,
+          title: `Migration throughput regressed: ${job.pipeline.name}`,
+          description: `Observed byte throughput is ${Math.round(dropPercent)}% below the recent baseline.`,
+          context: { baselineBytesPerSecond: baseline, latestBytesPerSecond: latestRate, dropPercent: Math.round(dropPercent), baselineIntervals: rates.length - 1 },
+        });
+      }
+    }
+
+    const activeKeys = new Set(triggers.map(trigger => trigger.dedupeKey));
+    for (const trigger of triggers) {
+      const existing = await db.alertIncident.findUnique({
+        where: { organizationId_dedupeKey: { organizationId: rule.organizationId, dedupeKey: trigger.dedupeKey } },
+      });
+      if (existing && existing.status !== 'RESOLVED') {
+        await db.alertIncident.update({ where: { id: existing.id }, data: { lastSeenAt: now, description: trigger.description, context: trigger.context as Prisma.InputJsonObject | undefined } });
+        refreshed += 1;
+        continue;
+      }
+
+      const incident = await db.alertIncident.upsert({
+        where: { organizationId_dedupeKey: { organizationId: rule.organizationId, dedupeKey: trigger.dedupeKey } },
+        create: {
+          organizationId: rule.organizationId, ruleId: rule.id, pipelineId: trigger.pipelineId, jobId: trigger.jobId,
+          dedupeKey: trigger.dedupeKey, severity: rule.severity, title: trigger.title, description: trigger.description,
+          context: trigger.context as Prisma.InputJsonObject | undefined,
+        },
+        update: {
+          status: 'OPEN', severity: rule.severity, title: trigger.title, description: trigger.description,
+          firstSeenAt: now, lastSeenAt: now, acknowledgedAt: null, resolvedAt: null,
+          pipelineId: trigger.pipelineId, jobId: trigger.jobId,
+          context: trigger.context as Prisma.InputJsonObject | undefined,
+        },
+      });
+      const members = await db.organizationMember.findMany({ where: { organizationId: rule.organizationId }, select: { userId: true } });
+      if (members.length) await db.notification.createMany({
+        data: members.map(member => ({
+          organizationId: rule.organizationId, userId: member.userId, type: 'ALERT',
+          message: `${rule.severity}: ${incident.title}`,
+        })),
+      });
+      opened += 1;
+    }
+
+    const oldIncidents = await db.alertIncident.findMany({
+      where: { ruleId: rule.id, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
+      select: { id: true, dedupeKey: true },
+      take: 500,
+    });
+    const toResolve = oldIncidents.filter(item => !activeKeys.has(item.dedupeKey));
+    if (toResolve.length) {
+      const result = await db.alertIncident.updateMany({
+        where: { id: { in: toResolve.map(item => item.id) }, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
+        data: { status: 'RESOLVED', resolvedAt: now },
+      });
+      resolved += result.count;
+    }
+    evaluated += 1;
+  }
+  return { rulesEvaluated: evaluated, opened, refreshed, resolved };
+}
+
 async function applyRetention() {
   const now = Date.now();
   const metricCutoff = new Date(now - 180 * 24 * 60 * 60_000);
@@ -454,8 +646,9 @@ async function runWorker(request: Request) {
     const events = await processEvents();
     const submissions = await reconcileSyncSubmissions();
     const reconciliation = await reconcileJobs();
+    const alerts = await evaluateAlerts();
     const retention = await applyRetention();
-    return NextResponse.json({ ok: true, events, submissions, reconciliation, retention, completedAt: new Date().toISOString() });
+    return NextResponse.json({ ok: true, events, submissions, reconciliation, alerts, retention, completedAt: new Date().toISOString() });
   } catch {
     return NextResponse.json({ error: 'Observability worker failed.' }, { status: 500 });
   }
