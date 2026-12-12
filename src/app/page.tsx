@@ -47,8 +47,8 @@ export default async function Home() {
 
     <section className="relative isolate w-full overflow-hidden bg-white px-6 pb-12 pt-16 text-center sm:pt-20">
       <div className="mx-auto max-w-4xl">
-        <RevealOnScroll><h1 className="homepage-script-heading text-[clamp(2rem,4vw,3.6rem)] font-semibold leading-[1.08] tracking-[-0.055em] text-gray-950">Migrate smarter.
-          <span className="text-blue-900"> Not harder.</span></h1></RevealOnScroll>
+        <RevealOnScroll><h1 className="homepage-script-heading text-[clamp(2rem,4vw,3.6rem)] font-semibold leading-[1.08] tracking-[-0.055em] text-gray-950">माइग्रेट स्मार्ट।
+          <span className="text-blue-900"> नॉट हार्डर।</span></h1></RevealOnScroll>
         <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-gray-500 sm:text-base">
           Connect data sources, orchestrate migration pipelines, and transfer
           data seamlessly through one unified platform.</p>
