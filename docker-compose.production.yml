@@ -23,7 +23,7 @@ services:
         max-file: "5"
 
   migrator:
-    image: ${ARCTICSHIFT_IMAGE:?Set ARCTICSHIFT_IMAGE to an immutable release image}
+    image: ${ARCTICSHIFT_MIGRATOR_IMAGE:?Set ARCTICSHIFT_MIGRATOR_IMAGE to the matching migration image}
     command: ["npx", "prisma", "migrate", "deploy"]
     restart: "no"
     environment:
