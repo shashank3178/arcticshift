@@ -147,7 +147,6 @@ async function processEvents() {
       const rows = parseProviderCounter(normalized.recordsCommitted);
       const currentIsTerminal = terminalStatuses.includes(job.status);
       const safeStatus = currentIsTerminal && job.status !== normalized.status ? job.status : normalized.status;
-      const startedAt = job.startedAt ?? job.createdAt;
       const finishedAt = job.finishedAt ?? occurredAt;
       const duration = normalized.durationSeconds ?? job.duration;
 
@@ -156,7 +155,7 @@ async function processEvents() {
           where: { id: job.id },
           data: {
             status: safeStatus,
-            startedAt,
+            ...(job.startedAt ? { startedAt: job.startedAt } : {}),
             finishedAt: currentIsTerminal ? job.finishedAt : finishedAt,
             duration,
             ...(bytes != null ? { bytesSynced: bytes } : {}),
