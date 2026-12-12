@@ -1,0 +1,83 @@
+name: arcticshift
+services:
+  database:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-arcticshift}
+      POSTGRES_USER: ${POSTGRES_USER:-arcticshift}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-arcticshift} -d ${POSTGRES_DB:-arcticshift}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [private]
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  migrator:
+    image: ${ARCTICSHIFT_IMAGE:?Set ARCTICSHIFT_IMAGE to an immutable release image}
+    command: ["npx", "prisma", "migrate", "deploy"]
+    restart: "no"
+    env_file: .env.production
+    depends_on:
+      database:
+        condition: service_healthy
+    networks: [private]
+    logging: *default-logging
+    profiles: ["release"]
+
+  app:
+    image: ${ARCTICSHIFT_IMAGE:?Set ARCTICSHIFT_IMAGE to an immutable release image}
+    restart: unless-stopped
+    init: true
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-arcticshift}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB:-arcticshift}?schema=public
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 45s
+    networks: [private]
+    logging: *default-logging
+
+  scheduler:
+    image: ${ARCTICSHIFT_IMAGE:?Set ARCTICSHIFT_IMAGE to an immutable release image}
+    command: ["node", "scripts/worker-scheduler.mjs"]
+    restart: unless-stopped
+    init: true
+    env_file: .env.production
+    environment:
+      APP_BASE_URL: http://app:3000
+      WORKER_INTERVAL_MS: ${WORKER_INTERVAL_MS:-60000}
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [private]
+    logging: *default-logging
+
+volumes:
+  postgres_data:
+    name: arcticshift_postgres_data
+
+networks:
+  private:
+    name: arcticshift_private
+    driver: bridge
