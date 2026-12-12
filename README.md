@@ -75,7 +75,7 @@ The application database is separate from source and destination databases. It s
 
     git clone https://github.com/shashank3178/arcticshift.git
     cd arcticshift
-    npm install
+    npm ci
 
 ### 2. Create the application database
 
@@ -116,6 +116,54 @@ A hosted worker cannot connect to a database listening only on localhost on a de
 The connected job API can report cumulative bytes transferred, rows synced, status, start time and duration. ArcticShift persists latest totals and timestamped samples in PostgreSQL so monitor charts survive browser refreshes. Throughput is calculated from successive cumulative samples and their actual elapsed timestamps.
 
 A reliable total expected row count is not generally available from a job status response. Therefore an exact percentage is not shown while a sync is running; the progress indicator is indeterminate until the job succeeds. Bytes transferred are a job metric, not necessarily the physical size of the entire source database. Exact database/object sizes require connector-specific metadata access or database-specific queries and privileges; no generic estimate is invented.
+
+## Production deployment
+
+ArcticShift ships a standalone Next.js container and a separate one-shot Prisma migration target. This keeps schema changes out of application startup and lets a release pipeline fail before switching traffic if migrations fail.
+
+### Required runtime secrets
+
+- `DATABASE_URL`: production PostgreSQL connection string (use TLS and a least-privilege application role).
+- `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET`: production Auth0 application settings.
+- `APP_BASE_URL`: public HTTPS origin of this deployment.
+- `APP_ENCRYPTION_KEY`: stable 32-byte hex key. Back it up in the deployment secret manager; losing it makes stored connector credentials unrecoverable.
+- `CRON_SECRET`: high-entropy secret used to authenticate the scheduled observability worker.
+
+Never use the Docker build placeholders as runtime configuration. Inject actual values through your platform's secret manager. Do not expose `APP_ENCRYPTION_KEY`, Auth0 secrets, database credentials or `CRON_SECRET` to browser/client variables.
+
+### Build and release
+
+    docker build --target migrator -t arcticshift-migrate .
+    docker run --rm --env-file .env.production arcticshift-migrate
+    docker build --target runner -t arcticshift:release .
+    docker run -d --name arcticshift -p 3000:3000 --env-file .env.production arcticshift:release
+
+Run the migration image as a one-off release step against the target database before routing traffic to the new application image. Keep the migration and application image built from the same commit. Use your platform's rolling/blue-green deployment and rollback controls; database migrations should be reviewed for backward compatibility before rolling back application code.
+
+The container exposes `/api/health`, which returns HTTP 200 only when PostgreSQL is reachable and HTTP 503 when the database check fails. Configure the platform's readiness/liveness probe to use this endpoint. The app runs as a non-root user and uses Next.js standalone output.
+
+### Scheduled reconciliation
+
+The checked-in `vercel.json` schedules `/api/internal/observability/worker` every minute on Vercel. On other platforms, configure an equivalent scheduler to send an authenticated POST or GET with:
+
+    Authorization: Bearer $CRON_SECRET
+
+The worker reconciles active jobs, processes the webhook inbox and applies retention. Ensure the scheduler does not overlap runs excessively; monitor worker latency and webhook backlog.
+
+### Production acceptance before customer traffic
+
+1. Confirm TLS database connectivity, backups and a tested restore.
+2. Apply migrations using the migrator target and confirm the application starts healthy.
+3. Configure Auth0 callback/logout URLs for the exact HTTPS origin.
+4. Register the worker schedule and verify an authenticated request succeeds while an unauthenticated request receives 401.
+5. Configure an Airbyte installation, test connectivity and register the generated webhook URL in Airbyte.
+6. Run a disposable source-to-destination migration; verify source, destination, selected streams, row counts and schema independently.
+7. Force a controlled failure, verify the terminal state and retry lineage, and confirm a repeated idempotency key does not create a second local run.
+8. Verify workspace isolation using two separate organizations and test writer/viewer permissions.
+9. Verify provider-specific stream and attempt metrics from real Cloud and Self-Managed response fixtures. Missing provider metrics must remain explicitly unavailable.
+10. Set alerting for health failures, stale active jobs, worker failures, unprocessed webhook backlog, database saturation and provider API error rates.
+
+A green GitHub Actions build validates the code and disposable PostgreSQL migrations; it does not deploy the application or prove a live Airbyte migration. Do not direct production traffic to this release until the acceptance steps above pass.
 
 ## Documentation
 
