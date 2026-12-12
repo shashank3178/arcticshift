@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { DataServiceApiError, engineFor } from '@/lib/data-service/client';
 import {
@@ -32,7 +33,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 
 async function persistMetric(
-  tx: typeof db,
+  tx: Prisma.TransactionClient,
   job: { id: string; organizationId: string },
   metricKey: string,
   value: bigint | null,
@@ -91,6 +92,15 @@ async function processEvents() {
         continue;
       }
 
+      if (!normalized.jobId && !normalized.connectionId) {
+        await db.providerEvent.update({
+          where: { id: event.id },
+          data: { processedAt: new Date(), processingStartedAt: null, processingError: 'Ignored: notification contains no connection or job identifier for safe correlation.' },
+        });
+        processed += 1;
+        continue;
+      }
+
       const pipelineWhere = {
         source: { installationId: event.installationId },
         ...(normalized.connectionId ? { externalConnectionId: normalized.connectionId } : {}),
@@ -124,7 +134,15 @@ async function processEvents() {
         continue;
       }
 
-      const payloadData = asRecord(asRecord(event.payload).data ?? event.payload);
+      if (terminalStatuses.includes(job.status) && job.finishedAt && occurredAt.getTime() < job.finishedAt.getTime()) {
+        await db.providerEvent.update({
+          where: { id: event.id },
+          data: { processedAt: new Date(), processingStartedAt: null, processingError: 'Ignored: out-of-order notification predates the persisted terminal job state.' },
+        });
+        processed += 1;
+        continue;
+      }
+
       const bytes = parseProviderCounter(normalized.bytesCommitted);
       const rows = parseProviderCounter(normalized.recordsCommitted);
       const currentIsTerminal = terminalStatuses.includes(job.status);
@@ -262,16 +280,17 @@ async function applyRetention() {
   return { metricObservationsDeleted: metrics.count, jobSamplesDeleted: samples.count, processedEventsDeleted: events.count };
 }
 
-export async function POST(request: Request) {
+async function runWorker(request: Request) {
   if (!authorized(request)) return NextResponse.json({ error: 'Unauthorized worker request.' }, { status: 401 });
   try {
-    const [events, reconciliation, retention] = await Promise.all([
-      processEvents(),
-      reconcileJobs(),
-      applyRetention(),
-    ]);
+    const events = await processEvents();
+    const reconciliation = await reconcileJobs();
+    const retention = await applyRetention();
     return NextResponse.json({ ok: true, events, reconciliation, retention, completedAt: new Date().toISOString() });
   } catch {
     return NextResponse.json({ error: 'Observability worker failed.' }, { status: 500 });
   }
 }
+
+export async function GET(request: Request) { return runWorker(request); }
+export async function POST(request: Request) { return runWorker(request); }
