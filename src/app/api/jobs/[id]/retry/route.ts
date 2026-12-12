@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { requireOrg, writers } from '@/lib/auth';
+import { db } from '@/lib/db';
 import { apiError } from '@/lib/errors/api-error';
 import { submitPipelineSync, SyncSubmissionError } from '@/lib/migrations/submit-sync';
 import { NextResponse } from 'next/server';
@@ -31,7 +32,7 @@ export async function POST(request: Request, { params }: Context) {
   }
 
   try {
-    const original = await (await import('@/lib/db')).db.jobRun.findFirst({
+    const original = await db.jobRun.findFirst({
       where: { id, organizationId: auth.org.id },
       select: { pipelineId: true },
     });
