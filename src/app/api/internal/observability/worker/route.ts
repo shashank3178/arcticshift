@@ -289,12 +289,14 @@ async function applyRetention() {
   const sampleCutoff = new Date(now - 30 * 24 * 60 * 60_000);
   const eventCutoff = new Date(now - 30 * 24 * 60 * 60_000);
 
-  const [metrics, samples, events] = await db.$transaction([
+  const [metrics, samples, events, attempts, streams] = await db.$transaction([
     db.metricObservation.deleteMany({ where: { observedAt: { lt: metricCutoff } } }),
     db.jobMetricSample.deleteMany({ where: { sampledAt: { lt: sampleCutoff } } }),
     db.providerEvent.deleteMany({ where: { processedAt: { not: null }, receivedAt: { lt: eventCutoff } } }),
+    db.jobAttempt.deleteMany({ where: { observedAt: { lt: metricCutoff } } }),
+    db.streamMetricObservation.deleteMany({ where: { observedAt: { lt: metricCutoff } } }),
   ]);
-  return { metricObservationsDeleted: metrics.count, jobSamplesDeleted: samples.count, processedEventsDeleted: events.count };
+  return { metricObservationsDeleted: metrics.count, jobSamplesDeleted: samples.count, processedEventsDeleted: events.count, jobAttemptsDeleted: attempts.count, streamMetricObservationsDeleted: streams.count };
 }
 
 async function runWorker(request: Request) {
