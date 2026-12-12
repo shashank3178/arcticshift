@@ -55,14 +55,14 @@
 ### Installation capability detection
 
 - Installation creation provisions a random 256-bit webhook secret and stores it encrypted.
-- The creation response returns a one-time webhook setup payload. The Connections page displays the URL and secret once with copy controls.
+- The creation response returns a one-time webhook setup payload. The Connections page displays the URL and secret once with copy controls. Existing installations can use the Configure / rotate webhook action to provision a new secret and invalidate the old URL.
 - Connectivity test verifies token-authenticated workspace read and persists authentication/workspace/webhook-ingestion capabilities.
 - Job-detail and OpenTelemetry capabilities are not inferred from Cloud/Core deployment type. Job detail becomes AVAILABLE after a successful detail read; 405/501 marks it UNSUPPORTED. OpenTelemetry remains unknown until separately configured/verified.
 - The Connections page shows capability states returned by the installation API.
 
 ### Event ingestion
 
-- Added `POST /api/webhooks/airbyte/[installationId]`.
+- Added `POST /api/webhooks/airbyte/[installationId]` and `POST /api/engine-installations/[id]/webhook/rotate`.
 - Authenticates using the installation's encrypted random secret (URL token for webhook providers that only accept a URL; optional header for providers supporting custom headers).
 - Limits request body size, validates JSON object payloads, redacts sensitive-key fields, and persists event payloads.
 - Uses provider event ID where present, otherwise a deterministic SHA-256 payload key. Duplicate deliveries return accepted/duplicate without creating another event.
@@ -70,7 +70,7 @@
 
 ### Job metrics and operator behavior
 
-- Successful job detail reads now create `MetricObservation` rows for reported bytes and rows, including units, source kind, quality, and observed timestamp.
+- Successful job detail reads now create `MetricObservation` rows for reported bytes and rows, including units, source kind, quality, and observed timestamp. Added tenant-scoped `GET /api/jobs/[id]/metrics` with metric/time filters for reading persistent observations.
 - Legacy job samples are retained indefinitely by this handler; no 24-hour deletion remains.
 - Sampling interval increased to five seconds.
 - 405/501 endpoint failures mark job-detail read as unsupported, and subsequent polls use the local persisted snapshot rather than repeatedly calling that endpoint.
@@ -91,7 +91,7 @@
 - Apply the new migration with `npm run db:deploy` (or `npx prisma migrate deploy`).
 - Regenerate Prisma Client via `npm run db:generate`.
 - For newly created installations, copy the one-time webhook URL from Connections and configure it in Airbyte's webhook notification settings.
-- Existing installations have no webhook secret yet. Re-save/recreate them through a safe credential-rotation flow before enabling webhook delivery; do not invent a secret for an existing installation without returning it securely to the operator.
+- Existing installations have no webhook secret until an operator uses Configure / rotate webhook in Connections. The newly generated URL and secret are shown once.
 - Test connectivity again after migration to populate capability results.
 
 ## Explicit non-claims
