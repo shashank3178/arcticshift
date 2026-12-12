@@ -57,7 +57,7 @@
 - Installation creation provisions a random 256-bit webhook secret and stores it encrypted.
 - The creation response returns a one-time webhook setup payload. The Connections page displays the URL and secret once with copy controls. Existing installations can use the Configure / rotate webhook action to provision a new secret and invalidate the old URL.
 - Connectivity test verifies token-authenticated workspace read and persists authentication/workspace/webhook-ingestion capabilities.
-- Job-detail and OpenTelemetry capabilities are not inferred from Cloud/Core deployment type. Job detail becomes AVAILABLE after a successful detail read; 405/501 marks it UNSUPPORTED. OpenTelemetry remains unknown until separately configured/verified.
+- Job-detail, attempt, per-stream, and OpenTelemetry capabilities are not inferred from Cloud/Core deployment type. Job detail becomes AVAILABLE after a successful detail read; 405/501 marks it UNSUPPORTED. Attempt and stream capabilities are explicitly UNKNOWN until verified against a deployment response; OpenTelemetry remains unknown until separately configured/verified.
 - The Connections page shows capability states returned by the installation API.
 
 ### Event ingestion
@@ -72,7 +72,7 @@
 
 ### Job metrics and operator behavior
 
-- Successful job detail reads now create `MetricObservation` rows for reported bytes and rows, including units, source kind, quality, and observed timestamp. Added tenant-scoped `GET /api/jobs/[id]/metrics` with metric/time filters for reading persistent observations.
+- Successful job detail reads now create `MetricObservation` rows for reported bytes and rows, including units, source kind, quality, and observed timestamp. Counters are parsed as exact BigInt values; unsafe JavaScript numeric values are rejected rather than silently rounded. Added tenant-scoped `GET /api/jobs/[id]/metrics` with metric/time filters for reading persistent observations.
 - Legacy job samples are no longer deleted by the interactive job-detail handler. The scheduled retention task now removes samples older than 30 days, metric observations older than 180 days, and processed provider events older than 30 days. Unprocessed events are never removed by this policy.
 - Sampling interval increased to five seconds.
 - 405/501 endpoint failures mark job-detail read as unsupported, and subsequent polls use the local persisted snapshot rather than repeatedly calling that endpoint.
@@ -85,7 +85,7 @@
 - **Scheduled reconciliation:** implemented in `POST/GET /api/internal/observability/worker`. It polls active local jobs through the existing server-side API client, persists fresh counters/status, updates capability evidence, and continues to use local snapshots when the provider reports 405/501.
 - **Per-stream and attempt data:** intentionally not fabricated. Airbyte's documented notification payload does not contain attempt arrays or stream-level counters. The existing generic job-detail response has not been verified against a live Cloud and Self-Managed deployment in this environment. These capabilities remain unknown until a real response contract is captured; add typed tables only after that verification rather than storing invented semantics.
 - **Retention:** implemented as explicit bounded retention (180 days for metric observations, 30 days for legacy samples, 30 days for processed events). Unprocessed events are retained for retry. Raw events are already recursively redacted and size-limited at ingestion.
-- **Tests:** added deterministic tests for documented webhook normalization, committed/emitted counters, unknown payload behavior, large integer precision, provider lifecycle states, and timestamp parsing. CI now runs on the feature branch as well as main/PRs.
+- **Tests:** added deterministic tests for documented webhook normalization, committed/emitted counters, unknown payload behavior, large integer precision, provider lifecycle states, timestamp parsing, constant-time secret comparison, deterministic event keys, recursive redaction, and the API client's 401 token-refresh/retry behavior. CI now runs on the feature branch as well as main/PRs.
 - **Environment verification:** Prisma migration, typecheck, test suite, and build are configured in GitHub Actions. They still require the workflow to run successfully; this editing session cannot execute the project's database-backed application runtime or prove a live Airbyte instance's endpoint compatibility.
 
 ## Operational setup
