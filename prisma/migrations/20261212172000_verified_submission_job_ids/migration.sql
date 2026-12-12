@@ -1,0 +1,1 @@
+ALTER TABLE "SyncSubmission" ADD COLUMN "externalJobIdVerified" BOOLEAN NOT NULL DEFAULT FALSE;
