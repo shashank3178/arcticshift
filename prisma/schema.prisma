@@ -51,6 +51,20 @@ enum JobStatus {
   INCOMPLETE
 }
 
+enum AlertRuleType {
+  REPEATED_FAILURES
+  NO_SUCCESS
+  LONG_RUNNING
+  STALE_TELEMETRY
+  THROUGHPUT_REGRESSION
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
 enum SyncSubmissionStatus {
   SUBMITTING
   ACCEPTED
@@ -70,6 +84,7 @@ model User {
   memberships  OrganizationMember[]
   auditEvents  AuditEvent[]
   notifications Notification[]
+  createdAlertRules AlertRule[]
 }
 
 model Organization {
@@ -89,6 +104,8 @@ model Organization {
   notifications     Notification[]
   metricObservations MetricObservation[]
   syncSubmissions    SyncSubmission[]
+  alertRules         AlertRule[]
+  alertIncidents     AlertIncident[]
 }
 
 model OrganizationMember {
@@ -230,6 +247,8 @@ model Pipeline {
   destination  Integration  @relation("PipelineDestination", fields: [destinationIntegrationId], references: [id], onDelete: Restrict)
   jobs         JobRun[]
   syncSubmissions SyncSubmission[]
+  alertRules AlertRule[]
+  alertIncidents AlertIncident[]
 
   @@index([organizationId, projectId])
   @@index([externalConnectionId])
@@ -260,6 +279,7 @@ model JobRun {
   observations  MetricObservation[]
   attempts      JobAttempt[]
   streamMetrics StreamMetricObservation[]
+  alertIncidents AlertIncident[]
   retryOf       JobRun?            @relation("JobRetries", fields: [retryOfJobId], references: [id], onDelete: SetNull)
   retries       JobRun[]           @relation("JobRetries")
 
@@ -402,4 +422,57 @@ model JobMetricSample {
   job         JobRun   @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@index([jobId, sampledAt])
+}
+
+
+model AlertRule {
+  id             String        @id @default(cuid())
+  organizationId String
+  createdById    String?
+  pipelineId     String?
+  name           String
+  type           AlertRuleType
+  severity       String        @default("WARNING")
+  enabled        Boolean       @default(true)
+  threshold      Int           @default(3)
+  windowMinutes Int           @default(60)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  pipeline     Pipeline?    @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  incidents    AlertIncident[]
+
+  @@index([organizationId, enabled, type])
+  @@index([pipelineId, enabled])
+}
+
+model AlertIncident {
+  id             String      @id @default(cuid())
+  organizationId String
+  ruleId         String
+  pipelineId     String?
+  jobId          String?
+  dedupeKey      String
+  status         AlertStatus @default(OPEN)
+  severity       String
+  title          String
+  description    String
+  context        Json?
+  firstSeenAt    DateTime    @default(now())
+  lastSeenAt     DateTime    @default(now())
+  acknowledgedAt DateTime?
+  resolvedAt     DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rule         AlertRule    @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  pipeline     Pipeline?    @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
+  job          JobRun?      @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, dedupeKey])
+  @@index([organizationId, status, lastSeenAt])
+  @@index([ruleId, status])
 }
