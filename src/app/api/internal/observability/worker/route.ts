@@ -26,12 +26,6 @@ function authorized(request: Request) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
-}
-
 async function persistMetric(
   tx: Prisma.TransactionClient,
   job: { id: string; organizationId: string },
@@ -80,6 +74,18 @@ async function processEvents() {
       data: { processingStartedAt: new Date(), processingAttempts: { increment: 1 }, processingError: null },
     });
     if (!claim.count) continue;
+
+    if (event.processingAttempts >= 10) {
+      await db.providerEvent.update({
+        where: { id: event.id },
+        data: {
+          processedAt: new Date(),
+          processingStartedAt: null,
+          processingError: 'Moved out of automatic retry after 10 unsuccessful processing attempts; inspect the retained event payload.',
+        },
+      });
+      continue;
+    }
 
     try {
       const normalized = normalizeAirbyteNotification(event.payload, event.eventType);
