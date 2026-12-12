@@ -283,6 +283,145 @@ async function reconcileJobs() {
   return { candidates: jobs.length, checked, updated, unsupported };
 }
 
+
+async function reconcileSyncSubmissions() {
+  const staleBefore = new Date(Date.now() - 45_000);
+  const submissions = await db.syncSubmission.findMany({
+    where: { status: { in: ['SUBMITTING', 'UNKNOWN'] }, createdAt: { lt: staleBefore } },
+    include: {
+      pipeline: { include: { source: { select: { installationId: true } } } },
+    },
+    orderBy: { createdAt: 'asc' },
+    take: 50,
+  });
+  let checked = 0;
+  let recovered = 0;
+  let unresolved = 0;
+
+  for (const submission of submissions) {
+    try {
+      const client = await engineFor(submission.organizationId, submission.pipeline.source.installationId);
+      let remoteJob: Record<string, unknown> | null = null;
+
+      if (submission.externalJobId) {
+        remoteJob = await client.request<Record<string, unknown>>(`jobs/${encodeURIComponent(submission.externalJobId)}`);
+      } else {
+        const response = await client.request<{ jobs?: unknown[] }>('jobs/list', {
+          method: 'POST',
+          body: JSON.stringify({
+            connectionId: submission.pipeline.externalConnectionId,
+            jobType: 'sync',
+            pagination: { pageSize: 50 },
+          }),
+        });
+        const candidates = (Array.isArray(response.jobs) ? response.jobs : []).map(value => {
+          if (!value || typeof value !== 'object') return null;
+          const outer = value as Record<string, unknown>;
+          const nested = outer.job && typeof outer.job === 'object' ? outer.job as Record<string, unknown> : outer;
+          const id = nested.id ?? nested.jobId;
+          const connectionId = nested.connectionId ?? outer.connectionId;
+          const started = parseProviderDate(nested.startTime ?? nested.startedAt ?? nested.createdAt);
+          if (id == null || (connectionId != null && String(connectionId) !== submission.pipeline.externalConnectionId)) return null;
+          if (!started || started.getTime() < submission.createdAt.getTime() - 120_000 || started.getTime() > Date.now() + 120_000) return null;
+          return { ...nested, id: String(id), startTime: nested.startTime ?? nested.startedAt ?? nested.createdAt };
+        }).filter((value): value is Record<string, unknown> => value != null);
+
+        if (candidates.length === 1) remoteJob = candidates[0];
+        else {
+          await db.syncSubmission.updateMany({
+            where: { id: submission.id, status: { in: ['SUBMITTING', 'UNKNOWN'] } },
+            data: {
+              status: 'UNKNOWN',
+              lastCheckedAt: new Date(),
+              errorSummary: candidates.length > 1
+                ? 'Multiple provider jobs match the reservation time window; automatic correlation was withheld to avoid attaching the wrong migration.'
+                : 'No uniquely matching provider job was found yet. The reservation remains blocked against duplicate submission.',
+            },
+          });
+          checked += 1;
+          unresolved += 1;
+          continue;
+        }
+      }
+
+      const externalId = remoteJob?.id ?? remoteJob?.jobId;
+      if (externalId == null) {
+        await db.syncSubmission.updateMany({
+          where: { id: submission.id, status: { in: ['SUBMITTING', 'UNKNOWN'] } },
+          data: { status: 'UNKNOWN', lastCheckedAt: new Date(), errorSummary: 'Provider job lookup returned no usable job identifier.' },
+        });
+        checked += 1;
+        unresolved += 1;
+        continue;
+      }
+
+      const existing = await db.jobRun.findFirst({
+        where: { organizationId: submission.organizationId, requestKey: submission.requestKey },
+        select: { id: true },
+      });
+      if (!existing) {
+        const status = parseProviderJobStatus(remoteJob?.status) ?? 'PENDING';
+        const startedAt = parseProviderDate(remoteJob?.startTime ?? remoteJob?.startedAt);
+        const finishedAt = parseProviderDate(remoteJob?.finishTime ?? remoteJob?.finishedAt);
+        const bytes = parseProviderCounter(remoteJob?.bytesSynced);
+        const rows = parseProviderCounter(remoteJob?.rowsSynced);
+        await db.$transaction(async tx => {
+          await tx.jobRun.create({
+            data: {
+              organizationId: submission.organizationId,
+              pipelineId: submission.pipelineId,
+              externalJobId: String(externalId),
+              status,
+              jobType: 'sync',
+              startedAt,
+              finishedAt,
+              ...(bytes != null ? { bytesSynced: bytes } : {}),
+              ...(rows != null ? { rowsSynced: rows } : {}),
+              attemptNumber: submission.retryOfJobId
+                ? (await tx.jobRun.findUnique({ where: { id: submission.retryOfJobId }, select: { attemptNumber: true } }))?.attemptNumber ?? 2
+                : 1,
+              retryOfJobId: submission.retryOfJobId,
+              requestKey: submission.requestKey,
+            },
+          });
+          await tx.syncSubmission.update({
+            where: { id: submission.id },
+            data: { status: 'ACCEPTED', externalJobId: String(externalId), acceptedAt: new Date(), lastCheckedAt: new Date(), errorSummary: null },
+          });
+          await tx.auditEvent.create({
+            data: {
+              organizationId: submission.organizationId,
+              action: 'pipeline.sync.recovered',
+              resourceType: 'SyncSubmission',
+              resourceId: submission.id,
+              metadata: { externalJobId: String(externalId), recoverySource: 'provider_job_reconciliation' },
+            },
+          });
+        });
+      } else {
+        await db.syncSubmission.update({
+          where: { id: submission.id },
+          data: { status: 'ACCEPTED', externalJobId: String(externalId), acceptedAt: new Date(), lastCheckedAt: new Date(), errorSummary: null },
+        });
+      }
+      checked += 1;
+      recovered += 1;
+    } catch (error) {
+      await db.syncSubmission.updateMany({
+        where: { id: submission.id, status: { in: ['SUBMITTING', 'UNKNOWN'] } },
+        data: {
+          status: 'UNKNOWN',
+          lastCheckedAt: new Date(),
+          errorSummary: (error instanceof Error ? error.message : 'Provider submission reconciliation failed').slice(0, 1000),
+        },
+      });
+      checked += 1;
+      unresolved += 1;
+    }
+  }
+  return { candidates: submissions.length, checked, recovered, unresolved };
+}
+
 async function applyRetention() {
   const now = Date.now();
   const metricCutoff = new Date(now - 180 * 24 * 60 * 60_000);
@@ -303,9 +442,10 @@ async function runWorker(request: Request) {
   if (!authorized(request)) return NextResponse.json({ error: 'Unauthorized worker request.' }, { status: 401 });
   try {
     const events = await processEvents();
+    const submissions = await reconcileSyncSubmissions();
     const reconciliation = await reconcileJobs();
     const retention = await applyRetention();
-    return NextResponse.json({ ok: true, events, reconciliation, retention, completedAt: new Date().toISOString() });
+    return NextResponse.json({ ok: true, events, submissions, reconciliation, retention, completedAt: new Date().toISOString() });
   } catch {
     return NextResponse.json({ error: 'Observability worker failed.' }, { status: 500 });
   }
