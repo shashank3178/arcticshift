@@ -73,12 +73,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ ins
     return NextResponse.json({ error: 'Invalid JSON webhook payload.' }, { status: 400 });
   }
 
-  const eventKey = String(request.headers.get('x-airbyte-event-id') ?? payload.id ?? createHash('sha256').update(raw).digest('hex')).slice(0, 200);
+  const headerEventId = request.headers.get('x-airbyte-event-id')?.trim();
+  const payloadEventId = payload.id == null ? '' : String(payload.id).trim();
+  const eventKey = (headerEventId || payloadEventId || createHash('sha256').update(raw).digest('hex')).slice(0, 200);
   const eventType = String(payload.eventType ?? payload.type ?? payload.event ?? 'unknown').slice(0, 120);
   const data = (payload.data && typeof payload.data === 'object' ? payload.data : payload) as Record<string, unknown>;
   const externalConnectionId = data.connectionId ?? data.connection_id;
   const externalJobId = data.jobId ?? data.job_id;
-  const occurredAt = dateOf(payload.createdAt ?? payload.created_at ?? payload.timestamp ?? data.createdAt);
+  const occurredAt = dateOf(payload.createdAt ?? payload.created_at ?? payload.eventDate ?? payload.event_date ?? payload.timestamp ?? data.createdAt);
   const safePayload = redactPayload(payload) as Prisma.InputJsonValue;
 
   try {
