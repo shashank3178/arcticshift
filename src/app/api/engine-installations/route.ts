@@ -66,7 +66,7 @@ export async function POST(req: Request) {
     });
     await db.providerCapability.createMany({
       data: [
-        { installationId: installation.id, capabilityKey: 'webhook_ingest', status: 'AVAILABLE', details: { mechanism: 'ArcticShift signed-secret endpoint' } },
+        { installationId: installation.id, capabilityKey: 'webhook_receiver', status: 'AVAILABLE', details: { mechanism: 'ArcticShift signed-secret endpoint' } },
         { installationId: installation.id, capabilityKey: 'job_detail_read', status: 'UNKNOWN', details: { reason: 'Requires a verified provider job endpoint; not inferred from deployment type.' } },
         { installationId: installation.id, capabilityKey: 'otel_metrics', status: 'UNKNOWN', details: { reason: 'Edition and telemetry endpoint have not been verified.' } },
       ],
