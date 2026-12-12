@@ -41,6 +41,7 @@ export default function Connections() {
   const [form, setForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [testingId, setTestingId] = useState<string | null>(null);
+  const [rotatingId, setRotatingId] = useState<string | null>(null);
   const [formMsg, setFormMsg] = useState('');
   const [testMsg, setTestMsg] = useState('');
   const [webhookSetup, setWebhookSetup] = useState<{ url: string; secret: string; note: string } | null>(null);
@@ -113,6 +114,27 @@ export default function Connections() {
       setTestMsg('Installation deleted.');
       await load();
     } catch (error) { setTestMsg(error instanceof Error ? error.message : 'Could not delete installation.'); }
+  }
+
+  async function rotateWebhook(id: string) {
+    if (!confirm('Rotate this webhook secret? The previous webhook URL will stop working immediately.')) return;
+    setRotatingId(id);
+    setTestMsg('');
+    try {
+      const response = await fetch(`/api/engine-installations/${encodeURIComponent(id)}/webhook/rotate`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(20000),
+      });
+      const data = await readResponse(response);
+      if (!response.ok) throw new Error(data.error?.message ?? 'Could not rotate webhook secret.');
+      setWebhookSetup(data.webhook);
+      setTestMsg('Webhook secret rotated. Update the provider notification URL now.');
+      await load();
+    } catch (error) {
+      setTestMsg(error instanceof Error ? error.message : 'Could not rotate webhook secret.');
+    } finally {
+      setRotatingId(null);
+    }
   }
 
   async function test(id: string) {
@@ -248,6 +270,7 @@ export default function Connections() {
               {item.capabilities?.length ? <div className="flex flex-wrap gap-1 mt-2">{item.capabilities.map(capability => <span key={capability.capabilityKey} className="badge text-[10px]">{capability.capabilityKey.replaceAll('_', ' ')}: {capability.status.toLowerCase()}</span>)}</div> : null}
               <div className="text-[11px] mt-1 font-semibold" style={{ color: item.lastSuccessAt && (!item.lastHealthCheck || new Date(item.lastSuccessAt) >= new Date(item.lastHealthCheck)) ? 'var(--teal)' : 'var(--muted)' }}>{item.lastSuccessAt && (!item.lastHealthCheck || new Date(item.lastSuccessAt) >= new Date(item.lastHealthCheck)) ? 'HEALTHY' : item.lastHealthCheck ? 'CHECK FAILED / NEEDS RETEST' : 'NOT TESTED'}</div>
             </div>
+            <button className="btn" disabled={rotatingId !== null} onClick={() => void rotateWebhook(item.id)}>{rotatingId === item.id ? 'Rotating…' : 'Configure / rotate webhook'}</button>
             <button className="btn" onClick={() => remove(item.id)}>Delete</button>
             <div className="flex flex-col items-start gap-1">
               <button className="btn" disabled={testingId !== null} onClick={() => { setTestMsg(''); void test(item.id); }}>
