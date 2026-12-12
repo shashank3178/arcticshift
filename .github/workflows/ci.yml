@@ -36,6 +36,9 @@ jobs:
           node-version: 20
       - run: npm ci --no-audit --no-fund
       - run: node --check scripts/airbyte-e2e.mjs
+      - run: node --check scripts/worker-scheduler.mjs
+      - run: bash -n scripts/backup-postgres.sh scripts/restore-postgres.sh scripts/deploy-production.sh
+      - run: cp .env.production.example .env.production && ARCTICSHIFT_IMAGE=ghcr.io/example/arcticshift:ci docker compose --env-file .env.production -f docker-compose.production.yml config --quiet && rm .env.production
       - run: npm run typecheck
       - run: npx prisma migrate deploy
       - run: npm test
