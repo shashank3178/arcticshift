@@ -40,12 +40,45 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     },
   });
 
+  const [attempts, streamMetrics] = await Promise.all([
+    db.jobAttempt.findMany({
+      where: { jobId: job.id, observedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } },
+      orderBy: [{ attemptNumber: 'asc' }, { observedAt: 'desc' }],
+      take,
+    }),
+    db.streamMetricObservation.findMany({
+      where: {
+        jobId: job.id,
+        ...(metricKey ? { metricKey } : {}),
+        observedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) },
+      },
+      orderBy: { observedAt: 'asc' },
+      take,
+    }),
+  ]);
+
   return NextResponse.json({
     observations: observations.map(item => ({
       ...item,
       numericValue: item.numericValue?.toString() ?? null,
       observedAt: item.observedAt.toISOString(),
       ingestedAt: item.ingestedAt.toISOString(),
+    })),
+    attempts: attempts.map(item => ({
+      ...item,
+      bytesSynced: item.bytesSynced?.toString() ?? null,
+      rowsSynced: item.rowsSynced?.toString() ?? null,
+      observedAt: item.observedAt.toISOString(),
+      startedAt: item.startedAt?.toISOString() ?? null,
+      finishedAt: item.finishedAt?.toISOString() ?? null,
+      createdAt: item.createdAt.toISOString(),
+      updatedAt: item.updatedAt.toISOString(),
+    })),
+    streamMetrics: streamMetrics.map(item => ({
+      ...item,
+      numericValue: item.numericValue?.toString() ?? null,
+      observedAt: item.observedAt.toISOString(),
+      createdAt: item.createdAt.toISOString(),
     })),
     count: observations.length,
     limit: take,
