@@ -51,7 +51,7 @@ function MigrationFlow() {
           </div>
           <div className="mt-4 text-xs font-bold tracking-[.18em] text-slate-300">DESTINATIONS</div><div className="mt-1 text-sm text-white">Warehouses &amp; lakes</div>
         </div>
-        <svg aria-hidden="true" viewBox="0 0 1000 210" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 z-20 hidden h-full w-full md:block">
+        <svg aria-hidden="true" viewBox="0 0 1000 210" preserveAspectRatio="none" className="connector-flow-illustration pointer-events-none absolute inset-0 z-20 hidden h-full w-full md:block">
           <defs><linearGradient id="migration-flow-gradient"><stop offset="0" stopColor="#60a5fa"/><stop offset=".5" stopColor="#67e8f9"/><stop offset="1" stopColor="#a78bfa"/></linearGradient></defs>
           <path d="M 160 105 L 420 105" stroke="url(#migration-flow-gradient)" strokeWidth="2" opacity=".7" fill="none"/><path d="M 580 105 L 840 105" stroke="url(#migration-flow-gradient)" strokeWidth="2" opacity=".7" fill="none"/>
           <circle r="4" fill="#67e8f9"><animateMotion dur="2.4s" repeatCount="indefinite" path="M 160 105 L 420 105"/></circle>
