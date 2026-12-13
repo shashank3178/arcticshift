@@ -3,6 +3,7 @@ import ArcticShiftVortex from '@/components/ArcticShiftVortex';
 import RevealOnScroll from '@/components/RevealOnScroll';
 import Image from 'next/image';
 import PublicNavbar from '@/components/PublicNavbar';
+import { auth0 } from '@/lib/auth0';
 import { ArrowRight, ArrowUpRight, Database, Workflow, Activity, ShieldCheck, CheckCircle2, GitBranch, Play, Layers3, Zap } from 'lucide-react';
 
 const capabilities = [
@@ -22,7 +23,8 @@ function MiniPlatform() {
 }
 
 export default async function Home() {
-  const workspaceHref = '/auth/login?returnTo=/dashboard';
+  const session = await auth0.getSession();
+  const workspaceHref = session?.user ? '/dashboard' : '/auth/login?returnTo=/dashboard';
   return <main className="min-h-screen overflow-hidden bg-[#f7f7f8] pt-[68px] text-[#17171b]">
     <PublicNavbar />
 der>
