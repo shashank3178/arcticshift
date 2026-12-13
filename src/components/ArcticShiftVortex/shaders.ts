@@ -93,9 +93,11 @@ void main() {
   float vig = smoothstep(0.38, 0.86, length(vv * vec2(1.05, 1.0)));
 
   // ---- gravity well: darkness that swallows tiles --------------------
-  float well = smoothstep(rh * 3.6, rh * 1.02, r);
+  // Keep the event horizon fully dark, but soften the surrounding falloff so
+  // orbiting cards remain readable for longer before crossing the horizon.
+  float well = smoothstep(rh * 2.65, rh * 1.08, r);
   float hor  = 1.0 - smoothstep(rh * 0.985, rh * 1.0, r);   // inside the horizon
-  float absorb = clamp(well * well * 0.9 + hor + vig * 0.5, 0.0, 1.0);
+  float absorb = clamp(well * well * 0.68 + hor + vig * 0.5, 0.0, 1.0);
 
   vec3 light = vec3(0.0);
 
