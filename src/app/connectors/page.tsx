@@ -57,9 +57,9 @@ function MigrationFlow() {
           <defs><linearGradient id="migration-flow-gradient"><stop offset="0" stopColor="#60a5fa"/><stop offset=".5" stopColor="#67e8f9"/><stop offset="1" stopColor="#a78bfa"/></linearGradient></defs>
           <path d="M 285 105 L 390 105" stroke="url(#migration-flow-gradient)" strokeWidth="2" opacity=".7" fill="none"/><path d="M 610 105 L 715 105" stroke="url(#migration-flow-gradient)" strokeWidth="2" opacity=".7" fill="none"/>
           <circle r="4" fill="#67e8f9"><animateMotion dur="2.4s" repeatCount="indefinite" path="M 280 105 L 390 105"/></circle>
-          <circle r="3" fill="#93c5fd"><animateMotion dur="3.1s" begin="-.8s" repeatCount="indefinite" path="M 160 105 L 420 105"/></circle>
+          <circle r="3" fill="#93c5fd"><animateMotion dur="3.1s" begin="-.8s" repeatCount="indefinite" path="M 280 105 L 390 105"/></circle>
           <circle r="4" fill="#c4b5fd"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 610 105 L 720 105"/></circle>
-          <circle r="3" fill="#67e8f9"><animateMotion dur="3.4s" begin="-1.4s" repeatCount="indefinite" path="M 580 105 L 840 105"/></circle>
+          <circle r="3" fill="#67e8f9"><animateMotion dur="3.4s" begin="-1.4s" repeatCount="indefinite" path="M 610 105 L 720 105"/></circle>
         </svg>
         <div className="pointer-events-none absolute left-[25%] right-[25%] top-1/2 hidden h-px bg-gradient-to-r from-blue-400/0 via-cyan-300/40 to-violet-400/0 md:block" />
       </div>
@@ -70,7 +70,7 @@ function MigrationFlow() {
 
 export default function ConnectorsPage() {
   return <main className="min-h-screen bg-[#f7f7f8] pt-[68px] text-[#17171b]">
-    <PublicNavbar active="connectors" />der>
+    <PublicNavbar active="connectors" />
     <div className="mx-auto max-w-7xl px-5 pb-12 pt-14 lg:px-8 lg:pt-20">
       <section className="mx-auto max-w-3xl text-center"><div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-[10px] font-bold tracking-[.17em] text-blue-800"><Layers3 size={13}/> ARCTICSHIFT CONNECTOR CATALOG</div><h1 className="mt-6 text-4xl font-semibold leading-[1.08] tracking-[-.055em] text-slate-950 sm:text-5xl lg:text-6xl">Connect the systems that move your business.</h1><p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-slate-600 sm:text-base">Explore the databases, warehouses, and cloud storage platforms included in ArcticShift’s current connector catalog. Each integration is powered by the connector available in your linked Airbyte deployment. Exact connector availability and supported roles can vary by Airbyte version and deployment.</p></section>
       <RevealOnScroll><div className="mt-12"><MigrationFlow/></div></RevealOnScroll>
