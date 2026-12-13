@@ -247,11 +247,11 @@ export default function MigrationFlow() {
               ))}
             </div>
 
-            <div className="mx-auto h-6 w-px bg-gradient-to-b from-[#4778e8]/45 via-[#8b78d6]/55 to-[#159c9a]/45 lg:hidden" />
+            <div className="mx-auto h-6 w-px bg-gradient-to-b from-[#4778e8]/45 via-[#8b78d6]/55 to-[#159c9a]/45 md:col-span-3 lg:hidden" />
 
             <div
               ref={hubRef}
-              className="relative z-10 order-first mx-auto flex min-h-[214px] w-full max-w-[230px] flex-col items-center justify-center rounded-[22px] border border-white/95 bg-white/70 px-5 py-5 text-center shadow-[0_12px_28px_-22px_rgba(48,40,100,.34),inset_0_1px_0_rgba(255,255,255,.98)] backdrop-blur-2xl md:col-span-3 md:row-start-2 lg:order-none lg:col-span-1 lg:row-auto"
+              className="relative z-10 mx-auto flex min-h-[214px] w-full max-w-[230px] flex-col items-center justify-center rounded-[22px] border border-white/95 bg-white/70 px-5 py-5 text-center shadow-[0_12px_28px_-22px_rgba(48,40,100,.34),inset_0_1px_0_rgba(255,255,255,.98)] backdrop-blur-2xl md:col-span-3 lg:col-span-1"
             >
               <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
               <div className="flex h-[76px] w-[76px] items-center justify-center rounded-full border border-white bg-white/80 p-4 shadow-[0_5px_18px_-12px_rgba(118,101,200,.36)]">
@@ -264,7 +264,7 @@ export default function MigrationFlow() {
               </p>
             </div>
 
-            <div className="mx-auto h-6 w-px bg-gradient-to-b from-[#159c9a]/45 via-[#8b78d6]/55 to-[#e05b55]/45 lg:hidden" />
+            <div className="mx-auto h-6 w-px bg-gradient-to-b from-[#159c9a]/45 via-[#8b78d6]/55 to-[#e05b55]/45 md:col-span-3 lg:hidden" />
 
             <div className="grid grid-cols-1 justify-items-center gap-3 md:col-span-3 md:grid-cols-3 md:gap-4 lg:col-span-1 lg:grid-cols-1 lg:justify-items-end lg:gap-6">
               {destinations.map((endpoint, index) => (
