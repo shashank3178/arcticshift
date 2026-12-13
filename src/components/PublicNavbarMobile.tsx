@@ -44,7 +44,7 @@ export default function PublicNavbarMobile({ workspaceHref, active }: { workspac
       <div
         id="mobile-public-navigation"
         aria-hidden={!open}
-        className={`absolute right-0 top-[calc(100%+12px)] w-[min(86vw,320px)] origin-top-right overflow-hidden rounded-xl border border-white/10 bg-[#101014]/[.98] p-2 shadow-[0_18px_55px_rgba(0,0,0,.55)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(.2,.8,.2,1)] ${open ? "visible translate-y-0 scale-100 opacity-100" : "invisible -translate-y-2 scale-[.98] opacity-0"}`}
+        className={`absolute right-0 top-[calc(100%+12px)] w-[min(86vw,320px)] origin-top-right overflow-hidden rounded-xl border border-white/10 bg-[#101014]/[.98] p-2 shadow-[0_18px_55px_rgba(0,0,0,.55)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(.2,.8,.2,1)] ${open ? "visible translate-y-0 scale-100 opacity-100 delay-0" : "invisible -translate-y-2 scale-[.98] opacity-0 delay-300"}`}
       >
         <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
           <Link tabIndex={open ? 0 : -1} href="/connectors" aria-current={active === "connectors" ? "page" : undefined} onClick={() => setOpen(false)} className={`${linkClass} ${active === "connectors" ? "bg-white/10 text-white" : "text-white/75"}`}>Connectors</Link>
