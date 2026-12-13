@@ -33,14 +33,17 @@
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: center;
-  row-gap: clamp(1.35rem, 3.2vh, 2.2rem);
+  row-gap: clamp(0.55rem, 1.1vh, 0.85rem);
   width: max-content;
   max-width: 92vw;
   text-align: center;
   pointer-events: none;
   padding: 0 4vw;
 }
-.asv__center > * { pointer-events: auto; }
+.asv__center > * {
+  pointer-events: auto;
+  margin-block: 0;
+}
 
 .asv__title {
   margin: 0;
