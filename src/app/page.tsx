@@ -27,7 +27,6 @@ export default async function Home() {
   const workspaceHref = session?.user ? '/dashboard' : '/auth/login?returnTo=/dashboard';
   return <main className="min-h-screen overflow-hidden bg-[#f7f7f8] pt-[68px] text-[#17171b]">
     <PublicNavbar />
-der>
 
     <ArcticShiftVortex
       className="asv--hero"
