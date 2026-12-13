@@ -2,7 +2,7 @@ import Link from 'next/link';
 import ArcticShiftVortex from '@/components/ArcticShiftVortex';
 import RevealOnScroll from '@/components/RevealOnScroll';
 import Image from 'next/image';
-import { auth0 } from '@/lib/auth0';
+import PublicNavbar from '@/components/PublicNavbar';
 import { ArrowRight, ArrowUpRight, Database, Workflow, Activity, ShieldCheck, CheckCircle2, GitBranch, Play, Layers3, Zap } from 'lucide-react';
 
 const capabilities = [
@@ -22,15 +22,10 @@ function MiniPlatform() {
 }
 
 export default async function Home() {
-  const session = await auth0.getSession();
-  const workspaceHref = session?.user ? '/dashboard' : '/auth/login?returnTo=/dashboard';
+  const workspaceHref = '/auth/login?returnTo=/dashboard';
   return <main className="min-h-screen overflow-hidden bg-[#f7f7f8] pt-[68px] text-[#17171b]">
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-black shadow-[0_4px_18px_rgba(0,0,0,.28)]">
-      <div className="mx-auto flex h-[68px] max-w-[1500px] items-center justify-between gap-6 px-5 lg:px-8">
-        <Link href="/" aria-label="ArcticShift home" className="flex shrink-0 items-center"><img src="https://res.cloudinary.com/ddtqsfyj/image/upload/v1796382766/arcticshift-inverse-2048.png" alt="ArcticShift" className="h-18 w-auto max-w-[205px] object-contain" /></Link>
-        <div className="flex shrink-0 items-center gap-4 text-[12px] font-semibold"><Link href="/connectors" className="hidden items-center text-white/80 transition hover:text-white sm:inline">Connectors</Link><Link href="/docs" target="_blank" rel="noopener noreferrer" className="hidden items-center gap-1 text-white/80 transition hover:text-white sm:inline-flex">Documentation <ArrowUpRight size={12} /></Link><Link href="/auth/login?returnTo=/dashboard" className="hidden text-white/80 transition hover:text-white sm:inline">Sign in</Link><Link href={workspaceHref} className="bg-white px-4 py-2.5 text-[#111116] transition hover:bg-cyan-100">Open workspace <ArrowUpRight size={13} className="ml-1 inline" /></Link></div>
-      </div>
-    </header>
+    <PublicNavbar />
+der>
 
     <ArcticShiftVortex
       className="asv--hero"
