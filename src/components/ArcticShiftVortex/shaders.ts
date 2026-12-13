@@ -6,9 +6,12 @@
 
 export const CARD_VERT = /* glsl */ `
 varying vec2 vUv;
+varying vec2 vScreen;
+uniform float uD;
 void main() {
   vUv = uv;
   vec4 w = modelMatrix * vec4(position, 1.0);
+  vScreen = w.xy * (uD / (uD - w.z));
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -21,6 +24,7 @@ uniform float uBright;
 uniform float uBlur;
 uniform vec2  uHalf;     // half viewport in px
 varying vec2 vUv;
+varying vec2 vScreen;
 
 void main() {
   vec4 t = texture2D(uMap, vUv, uBlur);
