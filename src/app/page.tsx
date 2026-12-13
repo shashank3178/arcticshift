@@ -31,6 +31,7 @@ export default async function Home() {
     <ArcticShiftVortex
       className="asv--hero"
       logoSrc="https://res.cloudinary.com/ddtqsfyj/image/upload/v1796382766/arcticshift-inverse-2048.png"
+      tagline="Every migration. One clear direction."
     >
       <Link
         href={workspaceHref}
