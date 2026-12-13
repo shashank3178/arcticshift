@@ -29,11 +29,13 @@
   top: 50%;
   transform: translate(-50%, -50%);
   z-index: 2; /* always above the canvas */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(1.2rem, 2.8vh, 2rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  row-gap: clamp(1.35rem, 3.2vh, 2.2rem);
+  width: max-content;
+  max-width: 92vw;
   text-align: center;
   pointer-events: none;
   padding: 0 4vw;
