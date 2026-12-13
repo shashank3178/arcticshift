@@ -87,6 +87,7 @@ export default function MigrationFlow() {
   const sourceRefs = useRef<Array<HTMLDivElement | null>>([]);
   const destinationRefs = useRef<Array<HTMLDivElement | null>>([]);
   const hubRef = useRef<HTMLDivElement | null>(null);
+  const airbyteRef = useRef<HTMLDivElement | null>(null);
   const [geometry, setGeometry] = useState<FlowGeometry | null>(null);
 
   useLayoutEffect(() => {
@@ -100,13 +101,20 @@ export default function MigrationFlow() {
       if (disposed) return;
       const canvasRect = canvas.getBoundingClientRect();
       const hub = hubRef.current;
-      if (!canvasRect.width || !canvasRect.height || !hub) return;
+      const airbyte = airbyteRef.current;
+      if (!canvasRect.width || !canvasRect.height || !hub || !airbyte) return;
 
       const hubRect = hub.getBoundingClientRect();
       const hubLeft = hubRect.left - canvasRect.left;
       const hubRight = hubRect.right - canvasRect.left;
       const hubTop = hubRect.top - canvasRect.top;
+      const airbyteRect = airbyte.getBoundingClientRect();
+      const airbyteX = airbyteRect.left + airbyteRect.width / 2 - canvasRect.left;
+      const airbyteY = airbyteRect.bottom - canvasRect.top;
+      const hubCenterX = hubRect.left + hubRect.width / 2 - canvasRect.left;
+      const hubCenterY = hubRect.top - canvasRect.top;
       const segments: FlowSegment[] = [];
+      segments.push({ id: 'airbyte-link', d: `M ${airbyteX} ${airbyteY} C ${airbyteX} ${airbyteY + 34}, ${hubCenterX} ${hubCenterY - 42}, ${hubCenterX} ${hubCenterY}`, color: '#7767c8', side: 'source', index: 0 });
 
       sources.forEach((source, index) => {
         const sourceCard = sourceRefs.current[index];
@@ -115,7 +123,9 @@ export default function MigrationFlow() {
 
         const sourceRect = sourceCard.getBoundingClientRect();
         const destinationRect = destinationCard.getBoundingClientRect();
-        const laneY = hubTop + (hubRect.height * (index + 1)) / (sources.length + 1);
+        const tunnelOffsets = [-7, 0, 7];
+        const laneY = hubTop + hubRect.height / 2 + tunnelOffsets[sources.length - 1 - index];
+        const exitY = hubTop + hubRect.height / 2 + tunnelOffsets[sources.length - 1 - index];
         const sourceX = sourceRect.right - canvasRect.left;
         const sourceY = sourceRect.top + sourceRect.height / 2 - canvasRect.top;
         const destinationX = destinationRect.left - canvasRect.left;
@@ -130,7 +140,7 @@ export default function MigrationFlow() {
         });
         segments.push({
           id: `destination-${index}`,
-          d: curvePath(hubRight, laneY, destinationX, destinationY),
+          d: curvePath(hubRight, exitY, destinationX, destinationY),
           color: source.flowColor,
           side: 'destination',
           index,
@@ -153,7 +163,7 @@ export default function MigrationFlow() {
 
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleMeasure) : null;
     observer?.observe(canvas);
-    [hubRef.current, ...sourceRefs.current, ...destinationRefs.current].forEach((node) => {
+    [airbyteRef.current, hubRef.current, ...sourceRefs.current, ...destinationRefs.current].forEach((node) => {
       if (node) observer?.observe(node);
     });
 
@@ -183,15 +193,12 @@ export default function MigrationFlow() {
       />
 
       <div className="relative mx-auto max-w-[1120px]">
-        <div className="mx-auto mb-6 flex w-fit items-center gap-3 rounded-full border border-white/90 bg-white/75 px-4 py-2 shadow-[0_5px_16px_-12px_rgba(39,35,83,.28)] backdrop-blur-xl">
+        <div ref={canvasRef} className="relative">
+        <div ref={airbyteRef} className="relative z-10 mx-auto mb-6 flex w-fit items-center gap-3 rounded-full border border-white/90 bg-white/75 px-4 py-2 shadow-[0_5px_16px_-12px_rgba(39,35,83,.28)] backdrop-blur-xl">
           <img src="https://cdn.simpleicons.org/airbyte/7767C8" alt="Airbyte" className="h-5 w-5 object-contain" />
           <span className="text-xs font-semibold tracking-tight text-[#29263d]">Airbyte Cloud / Self-Managed</span>
-          <span className="hidden rounded-full bg-[#f0edfb] px-2 py-1 font-mono text-[9px] font-semibold tracking-wider text-[#7565c4] sm:inline">
-            CONTROL PLANE
-          </span>
+          <span className="hidden rounded-full bg-[#f0edfb] px-2 py-1 font-mono text-[9px] font-semibold tracking-wider text-[#7565c4] sm:inline">CONTROL PLANE</span>
         </div>
-
-        <div ref={canvasRef} className="relative">
           {geometry && (
             <svg
               aria-hidden="true"
@@ -208,12 +215,12 @@ export default function MigrationFlow() {
 
               {geometry.segments.map((segment) => {
                 const phase = segment.index * 0.34 + (segment.side === 'destination' ? 2.2 : 0);
-                const duration = '4.8s';
+                const duration = segment.id === 'airbyte-link' ? '3.8s' : '4.8s';
                 return (
                   <g key={segment.id}>
                     <path d={segment.d} fill="none" stroke={segment.color} strokeWidth="5.5" strokeLinecap="round" opacity=".12" filter="url(#arctic-flow-glow)" />
-                    <path d={segment.d} fill="none" stroke={segment.color} strokeWidth="1.6" strokeLinecap="round" opacity=".72" />
-                    <path d={segment.d} fill="none" stroke="#fff" strokeWidth="1" strokeLinecap="round" strokeDasharray="2 22" opacity=".68">
+                    <path d={segment.d} fill="none" stroke={segment.color} strokeWidth={segment.id === 'airbyte-link' ? 2.2 : 1.6} strokeLinecap="round" opacity={segment.id === 'airbyte-link' ? .88 : .72} />
+                    <path d={segment.d} fill="none" stroke="#fff" strokeWidth="1" strokeLinecap="round" strokeDasharray={segment.id === 'airbyte-link' ? '3 16' : '2 22'} opacity=".68">
                       <animate attributeName="stroke-dashoffset" from="0" to="-96" dur="3.8s" begin={`${phase}s`} repeatCount="indefinite" />
                     </path>
 
