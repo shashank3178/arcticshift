@@ -287,9 +287,6 @@ export default function MigrationFlow() {
           </div>
         </div>
 
-        <p className="mt-5 text-center text-[10px] leading-5 text-[#777483]">
-          Illustrative migration routes · Airbyte handles data movement; ArcticShift coordinates and observes the workflow.
-        </p>
       </div>
     </section>
   );
