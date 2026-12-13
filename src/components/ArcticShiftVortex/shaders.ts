@@ -40,7 +40,7 @@ void main() {
 
   // darken toward the viewport boundary (dark vignette baked into the tiles)
   float ed = max(abs(vScreen.x) / uHalf.x, abs(vScreen.y) / uHalf.y);
-  col *= 1.0 - 0.5 * smoothstep(0.62, 1.18, ed);
+  col *= 1.0 - 0.24 * smoothstep(0.62, 1.18, ed);
 
   float a = t.a * uAlpha * keep;
   gl_FragColor = vec4(col, a);
