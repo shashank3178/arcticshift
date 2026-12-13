@@ -151,10 +151,10 @@ export default function MigrationFlow() {
 
     measure();
 
-    const observer = new ResizeObserver(scheduleMeasure);
-    observer.observe(canvas);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleMeasure) : null;
+    observer?.observe(canvas);
     [hubRef.current, ...sourceRefs.current, ...destinationRefs.current].forEach((node) => {
-      if (node) observer.observe(node);
+      if (node) observer?.observe(node);
     });
 
     window.addEventListener('resize', scheduleMeasure);
@@ -163,7 +163,7 @@ export default function MigrationFlow() {
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener('resize', scheduleMeasure);
     };
   }, []);
@@ -223,9 +223,11 @@ export default function MigrationFlow() {
                         <g key={particle}>
                           <circle r="6" fill={segment.color} opacity=".32" filter="url(#arctic-flow-glow)">
                             <animateMotion path={segment.d} dur={duration} begin={`${begin}s`} repeatCount="indefinite" />
+                            <animate attributeName="opacity" values="0;.32;.32;0" keyTimes="0;.08;.9;1" dur={duration} begin={`${begin}s`} repeatCount="indefinite" />
                           </circle>
                           <circle r="2.15" fill="#fff" opacity=".98">
                             <animateMotion path={segment.d} dur={duration} begin={`${begin}s`} repeatCount="indefinite" />
+                            <animate attributeName="opacity" values="0;.98;.98;0" keyTimes="0;.08;.9;1" dur={duration} begin={`${begin}s`} repeatCount="indefinite" />
                           </circle>
                         </g>
                       );
