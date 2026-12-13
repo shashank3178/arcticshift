@@ -62,6 +62,13 @@ function MigrationFlow() {
           <circle r="3" fill="#67e8f9"><animateMotion dur="3.4s" begin="-1.4s" repeatCount="indefinite" path="M 610 105 L 720 105"/></circle>
         </svg>
         <div className="pointer-events-none absolute left-[25%] right-[25%] top-1/2 hidden h-px bg-gradient-to-r from-blue-400/0 via-cyan-300/40 to-violet-400/0 md:block" />
+        <svg aria-hidden="true" viewBox="0 0 100 514" preserveAspectRatio="none" className="connector-flow-illustration pointer-events-none absolute inset-0 z-0 h-full w-full md:hidden">
+          <defs><linearGradient id="migration-mobile-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#60a5fa"/><stop offset=".5" stopColor="#67e8f9"/><stop offset="1" stopColor="#a78bfa"/></linearGradient></defs>
+          <path d="M 50 150 L 50 170 M 50 344 L 50 364" stroke="url(#migration-mobile-gradient)" strokeWidth="1.5" opacity=".8" fill="none"/>
+          <circle r="3.5" fill="#67e8f9"><animateMotion dur="1.1s" repeatCount="indefinite" path="M 50 150 L 50 170"/></circle>
+          <circle r="3.5" fill="#c4b5fd"><animateMotion dur="1.1s" repeatCount="indefinite" path="M 50 344 L 50 364"/></circle>
+        </svg>
+
       </div>
       <div className="mt-7 flex flex-wrap items-center justify-center gap-3 text-[10px] font-semibold tracking-[.16em] text-slate-400"><span className="rounded-full border border-white/10 px-3 py-2">DISCOVER</span><ArrowRight size={13} className="text-cyan-300"/><span className="rounded-full border border-white/10 px-3 py-2">TRANSFER</span><ArrowRight size={13} className="text-cyan-300"/><span className="rounded-full border border-white/10 px-3 py-2">OBSERVE</span></div>
     </div>
