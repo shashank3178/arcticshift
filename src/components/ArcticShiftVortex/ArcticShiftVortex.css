@@ -33,7 +33,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(1rem, 2.2vh, 1.8rem);
+  gap: clamp(1.2rem, 2.8vh, 2rem);
   text-align: center;
   pointer-events: none;
   padding: 0 4vw;
