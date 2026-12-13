@@ -57,7 +57,7 @@ export default function IntegrationsPage() {
     });
   }
   function renderConfigField(key: string, value: unknown, path: string[] = [key]): React.ReactNode {
-    const label = key.replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toUpperCase());
+    const label = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     if (value && typeof value === 'object' && !Array.isArray(value)) return <fieldset key={path.join('.')} className="rounded-lg border p-3 space-y-3" style={{ borderColor: 'var(--line)' }}><legend className="px-1 text-xs font-semibold">{label}</legend><div className="grid gap-3 md:grid-cols-2">{Object.entries(value as Record<string, unknown>).map(([childKey, child]) => renderConfigField(childKey, child, [...path, childKey]))}</div></fieldset>;
     const secret = /password|secret|token|private.?key|credential|access.?key/i.test(key);
     const longText = /credentials_json|service_account_json|private_key|json/i.test(key);
@@ -128,7 +128,7 @@ export default function IntegrationsPage() {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-arctic-direction': direction },
         body: JSON.stringify({
-          projectId, installationId, name: resourceName.trim(), connectorType: connectorId, configuration: parsed,
+          projectId, installationId, name: resourceName.trim(), connectorType: connectorId, configuration: { ...parsed, ...(connectorId === 'postgres' && direction === 'DESTINATION' ? { disable_type_dedupe: false } : {}) },
         }),
         signal: AbortSignal.timeout(45000),
       });
