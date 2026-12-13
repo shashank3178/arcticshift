@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Boxes, Copy, Database, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { Boxes, Database, ShieldCheck, Trash2 } from 'lucide-react';
 import { connectorTemplates, getConnectorTemplate, type ConnectorDirection } from '@/lib/connectors/catalog';
 import { InlineError } from '@/components/inline-error';
 
@@ -25,7 +25,7 @@ export default function IntegrationsPage() {
   const [installationId, setInstallationId] = useState('');
   const [projectId, setProjectId] = useState('');
   const [resourceName, setResourceName] = useState('');
-  const [configuration, setConfiguration] = useState('');
+  const [configuration, setConfiguration] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -37,8 +37,40 @@ export default function IntegrationsPage() {
   const selected = connectorTemplates.find(item => item.id === connectorId && item.directions.includes(direction)) ?? available[0];
   const selectedConfig = selected ? getConnectorTemplate(selected.id, direction) : null;
 
+  function blankTemplate(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(blankTemplate);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, child]) => [key, blankTemplate(child)]));
+    if (typeof value === 'string' && /^<.*>$/.test(value)) return '';
+    return value;
+  }
+  function updateConfig(path: string[], next: unknown) {
+    setConfiguration(current => {
+      const clone = structuredClone(current);
+      let target: Record<string, unknown> = clone;
+      for (const part of path.slice(0, -1)) {
+        const child = target[part];
+        target[part] = child && typeof child === 'object' && !Array.isArray(child) ? { ...(child as Record<string, unknown>) } : {};
+        target = target[part] as Record<string, unknown>;
+      }
+      target[path[path.length - 1]] = next;
+      return clone;
+    });
+  }
+  function renderConfigField(key: string, value: unknown, path: string[] = [key]): React.ReactNode {
+    const label = key.replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toUpperCase());
+    if (value && typeof value === 'object' && !Array.isArray(value)) return <fieldset key={path.join('.')} className="rounded-lg border p-3 space-y-3" style={{ borderColor: 'var(--line)' }}><legend className="px-1 text-xs font-semibold">{label}</legend><div className="grid gap-3 md:grid-cols-2">{Object.entries(value as Record<string, unknown>).map(([childKey, child]) => renderConfigField(childKey, child, [...path, childKey]))}</div></fieldset>;
+    const secret = /password|secret|token|private.?key|credential|access.?key/i.test(key);
+    const longText = /credentials_json|service_account_json|private_key|json/i.test(key);
+    const input = typeof value === 'boolean'
+      ? <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={value} onChange={event => updateConfig(path, event.target.checked)}/>{label}</label>
+      : longText
+        ? <label className="block text-xs font-semibold">{label}<textarea className="field mt-1 min-h-28 font-mono text-xs" value={String(value ?? '')} onChange={event => updateConfig(path, event.target.value)} placeholder="Paste the credential content here"/></label>
+        : <label className="block text-xs font-semibold">{label}<input className="field mt-1" type={secret ? 'password' : typeof value === 'number' ? 'number' : 'text'} value={value == null ? '' : String(value)} onChange={event => updateConfig(path, typeof value === 'number' ? (event.target.value === '' ? '' : Number(event.target.value)) : event.target.value)} placeholder={key === 'host' ? 'db.example.com' : key === 'port' ? '5432' : label}/></label>;
+    return <div key={path.join('.')} className="min-w-0">{input}</div>;
+  }
+
   useEffect(() => {
-    if (selectedConfig) setConfiguration(JSON.stringify(selectedConfig, null, 2));
+    if (selectedConfig) setConfiguration(blankTemplate(selectedConfig) as Record<string, unknown>);
   }, [connectorId, direction]);
 
   async function load() {
@@ -80,22 +112,15 @@ export default function IntegrationsPage() {
     const installation = installations.find(item => item.id === installationId);
     if (!installation?.workspaceId) { setFormError('This installation has no external workspace ID.'); setFormSuggestion('Open Connections, edit or recreate the installation with its service workspace ID, then return here.'); return; }
 
-    let parsed: Record<string, unknown>;
-    try {
-      const value = JSON.parse(configuration);
-      if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error('The root JSON value must be an object.');
-      parsed = value as Record<string, unknown>;
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Enter valid JSON.');
-      setFormSuggestion('Check commas, quotation marks and braces. The JSON must start with { and end with }.');
-      return;
-    }
-    const unresolved = JSON.stringify(parsed).match(/<[^<>]+>/);
-    if (unresolved) {
-      setFormError('Replace all placeholder values before creating this connector.');
-      setFormSuggestion('The first remaining placeholder is ' + unresolved[0] + '. Use your real endpoint, username, password or cloud credential.');
-      return;
-    }
+    const parsed = configuration;
+    const requiredByConnector: Record<string, string[]> = {
+      postgres: ['host', 'port', 'database', 'username', 'password'], mysql: ['host', 'port', 'database', 'username', 'password'],
+      bigquery: ['project_id', 'dataset_id', 'credentials_json'], snowflake: ['account', 'database', 'warehouse', 'role', 'schema', 'username', 'password'],
+      redshift: ['host', 'port', 'database', 'username', 'password'], databricks: ['host', 'http_path', 'catalog', 'schema', 'access_token'],
+    };
+    const missing = (requiredByConnector[connectorId] ?? []).filter(key => parsed[key] === undefined || parsed[key] === null || parsed[key] === '');
+    if (missing.length) { setFormError('Complete the required connection fields: ' + missing.join(', ') + '.'); setFormSuggestion('Check the highlighted connector details and try again.'); return; }
+    if (!Object.keys(parsed).length) { setFormError('This connector has no form fields available.'); return; }
 
     setBusy(true);
     try {
@@ -135,11 +160,6 @@ export default function IntegrationsPage() {
     } catch (error) { setLoadError(error instanceof Error ? error.message : 'Could not delete connector.'); }
   }
 
-  async function copyExample() {
-    try { await navigator.clipboard.writeText(configuration); setNotice('JSON example copied.'); }
-    catch { setFormError('Clipboard access was blocked. Select and copy the JSON manually.'); }
-  }
-
   return (
     <div className="space-y-6">
       <header>
@@ -154,7 +174,7 @@ export default function IntegrationsPage() {
       <section className="surface space-y-4 p-4 md:p-5">
         <div className="flex items-center gap-2">
           <Database size={18} style={{ color: 'var(--teal)' }} />
-          <div><h2 className="font-semibold">Add an integration</h2><p className="text-xs muted">Choose the direction and connector. ArcticShift provides a JSON starter configuration for it.</p></div>
+          <div><h2 className="font-semibold">Add an integration</h2><p className="text-xs muted">Choose a connector and enter its connection details. Fields change automatically for each connector.</p></div>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -194,17 +214,11 @@ export default function IntegrationsPage() {
           <p className="mt-1">{selected.note}</p>
         </div>}
 
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="text-sm font-semibold">JSON configuration</h3><p className="text-xs muted">Replace every placeholder with values from your database or cloud provider.</p></div>
-            <div className="flex gap-2">
-              <button type="button" className="btn" onClick={() => selectedConfig && setConfiguration(JSON.stringify(selectedConfig, null, 2))}><RefreshCw size={13}/> Reset example</button>
-              <button type="button" className="btn" onClick={copyExample}><Copy size={13}/> Copy JSON</button>
-            </div>
-          </div>
-          <textarea aria-label="Connector JSON configuration" spellCheck={false} className="field min-h-72 font-mono text-xs leading-5" value={configuration} onChange={event => setConfiguration(event.target.value)} />
+        <div className="space-y-3">
+          <div><h3 className="text-sm font-semibold">Connection details</h3><p className="text-xs muted">Enter normal connection fields. ArcticShift builds the connector configuration for Airbyte automatically.</p></div>
+          {selectedConfig && <div className="grid gap-3 md:grid-cols-2">{Object.entries(configuration).map(([key, value]) => renderConfigField(key, value))}</div>}
           <InlineError message={formError} suggestion={formSuggestion} />
-          <p className="text-xs muted">Templates are starter examples. Connector requirements can differ by version; the connected service's published specification is authoritative. Secrets are sent to the server for connector creation and should never be pasted into support messages or screenshots.</p>
+          <p className="text-xs muted">Passwords and tokens are masked. BigQuery service-account credentials can be pasted into the dedicated credential field. Connector validation is ultimately performed by the connected Airbyte installation.</p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3" style={{ borderColor: 'var(--line)' }}>
