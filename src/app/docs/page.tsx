@@ -54,7 +54,7 @@ export default function DocsPage() {
           <Link href="/" aria-label="ArcticShift home" className="flex shrink-0 items-center">
             <img src="https://res.cloudinary.com/ddtqsfyj/image/upload/v1796382766/arcticshift-inverse-2048.png" alt="ArcticShift" className="h-18 w-auto max-w-[205px] object-contain" />
           </Link>
-          <nav className="flex shrink-0 items-center gap-4 text-[12px] font-semibold">
+          <nav className="flex shrink-0 items-center gap-4 text-[12px] font-semibold"><Link href="/connectors" className="hidden text-white/80 transition hover:text-white sm:inline">Connectors</Link>
             <Link href="/auth/login?returnTo=/dashboard" className="hidden text-white/80 transition hover:text-white sm:inline">Sign in</Link>
             <Link href="/dashboard" className="bg-white px-4 py-2.5 text-[#111116] transition hover:bg-cyan-100">Open workspace <ArrowUpRight size={13} className="ml-1 inline" /></Link>
           </nav>
