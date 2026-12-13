@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BACKGROUND_FRAG, CARD_FRAG, CARD_VERT, HOLE_FRAG, HOLE_VERT } from "./shaders";
+import { CARD_FRAG, CARD_VERT, HOLE_FRAG, HOLE_VERT } from "./shaders";
 import { DEFAULT_TILES, loadLogo, paintTile, tileSize, type TileSpec } from "./tiles";
 
 /* ===================================================================
@@ -110,8 +110,6 @@ export class VortexEngine {
   private camera = new THREE.PerspectiveCamera(40, 1, 10, 4000);
   private geo = new THREE.PlaneGeometry(1, 1);
   private quadGeo = new THREE.PlaneGeometry(2, 2); // clip-space full-screen quad for the hole pass
-  private backgroundMat: THREE.ShaderMaterial;
-  private backgroundMesh: THREE.Mesh;
   private holeMat: THREE.ShaderMaterial;
   private holeMesh: THREE.Mesh;
   private textures: THREE.CanvasTexture[] = [];
@@ -178,22 +176,6 @@ export class VortexEngine {
     this.dpr = this.maxDpr;
 
     this.camera.position.set(0, 0, D);
-
-    this.backgroundMat = new THREE.ShaderMaterial({
-      vertexShader: HOLE_VERT,
-      fragmentShader: BACKGROUND_FRAG,
-      uniforms: {
-        uRes: { value: new THREE.Vector2(1, 1) },
-        uRH: { value: this.rh },
-      },
-      depthTest: false,
-      depthWrite: false,
-      transparent: false,
-    });
-    this.backgroundMesh = new THREE.Mesh(this.quadGeo, this.backgroundMat);
-    this.backgroundMesh.frustumCulled = false;
-    this.backgroundMesh.renderOrder = -10000;
-    this.scene.add(this.backgroundMesh);
 
     this.holeMat = new THREE.ShaderMaterial({
       vertexShader: HOLE_VERT,
@@ -511,9 +493,9 @@ export class VortexEngine {
     const prog = clamp((c.spawnR - c.r) / (c.spawnR - c.laneR), 0, 1);
     const aIn = c.stage === 0 ? smoothstep(0.3, 0.88, prog) : 1;
     const f = smoothstep(this.rKill, this.rFade, r);
-    const aOut = Math.pow(f, 0.42);
+    const aOut = Math.pow(f, 0.6);
     const sIn = 0.8 + 0.2 * aIn;
-    const sOut = 0.22 + 0.78 * Math.pow(f, 0.55);
+    const sOut = 0.1 + 0.9 * Math.pow(f, 0.7);
 
     const { w, h } = this.halfSize(c);
     const s = sIn * sOut;
@@ -530,8 +512,8 @@ export class VortexEngine {
     const cfg = lane.cfg;
     const u = c.mat.uniforms;
     u.uAlpha.value = aIn * aOut;
-    u.uBright.value = cfg.bright * (0.9 + 0.1 * f);
-    u.uBlur.value = cfg.blur + (1 - f) * 0.22;
+    u.uBright.value = cfg.bright * (0.68 + 0.32 * f);
+    u.uBlur.value = cfg.blur + (1 - f) * 0.85;
   }
 
   /* ------------------------------ frame loop ------------------------------ */
@@ -640,8 +622,6 @@ export class VortexEngine {
     this.renderer.getDrawingBufferSize(buf);
     this.holeMat.uniforms.uRes.value.copy(buf);
     this.holeMat.uniforms.uB.value = (this.H / 2) * this.dpr;
-    this.backgroundMat.uniforms.uRes.value.copy(buf);
-    this.backgroundMat.uniforms.uRH.value = this.rh;
   }
 
   private layout() {
@@ -655,10 +635,8 @@ export class VortexEngine {
     const rhPx = 0.27 * Math.min(B, A * 1.15);
     this.rh = rhPx / B;
     this.holeMat.uniforms.uRH.value = this.rh;
-    this.backgroundMat.uniforms.uRH.value = this.rh;
     this.rKill = this.rh * 1.02;
-    // Begin the card fade closer to the horizon so cards stay readable longer.
-    this.rFade = clamp(this.rh * 2.35, this.rKill + 0.12, 0.62);
+    this.rFade = clamp(this.rh * 3.3, this.rKill + 0.12, 0.62);
 
     // title exclusion rect
     if (this.titleBlock) {
@@ -762,7 +740,6 @@ export class VortexEngine {
     this.canvases = [];
     this.geo.dispose();
     this.quadGeo.dispose();
-    this.backgroundMat.dispose();
     this.holeMat.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
