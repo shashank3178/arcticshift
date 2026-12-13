@@ -2,18 +2,13 @@
 /*  Card tile shader                                                   */
 /*  - mip-bias blur for atmospheric depth                              */
 /*  - darkening near the viewport edge and near the singularity        */
-/*  - soft exclusion around the title block so it is never covered     */
 /* ------------------------------------------------------------------ */
 
 export const CARD_VERT = /* glsl */ `
 varying vec2 vUv;
-varying vec2 vScreen;
-uniform float uD;
 void main() {
   vUv = uv;
   vec4 w = modelMatrix * vec4(position, 1.0);
-  // Undo the perspective scale so vScreen is in on-screen pixels from the centre.
-  vScreen = w.xy * (uD / (uD - w.z));
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -25,24 +20,17 @@ uniform float uAlpha;
 uniform float uBright;
 uniform float uBlur;
 uniform vec2  uHalf;     // half viewport in px
-uniform vec3  uTitle;    // x,y = half-size of title block in px, z = feather in px
 varying vec2 vUv;
-varying vec2 vScreen;
 
 void main() {
   vec4 t = texture2D(uMap, vUv, uBlur);
   vec3 col = t.rgb * uBright;
 
-  // title exclusion (signed distance to a box)
-  vec2 d = abs(vScreen) - uTitle.xy;
-  float sd = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-  float keep = smoothstep(0.0, uTitle.z, sd);
-
   // darken toward the viewport boundary (dark vignette baked into the tiles)
   float ed = max(abs(vScreen.x) / uHalf.x, abs(vScreen.y) / uHalf.y);
   col *= 1.0 - 0.24 * smoothstep(0.62, 1.18, ed);
 
-  float a = t.a * uAlpha * keep;
+  float a = t.a * uAlpha;
   gl_FragColor = vec4(col, a);
 }
 `;
