@@ -58,7 +58,7 @@ function MigrationFlow() {
     <div className="relative mx-auto max-w-[1120px]">
       <div className="relative z-10 mx-auto max-w-[650px] border border-[#cfc9eb] bg-[#f7f5ff] px-5 py-4 shadow-[0_8px_24px_-20px_rgba(65,54,125,.4)] sm:px-6">
         <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#ded9f2] bg-white p-2"><span className="text-xl font-black text-[#7767c8]">A</span></div>
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#ded9f2] bg-white p-2"><img src="https://cdn.simpleicons.org/airbyte/7767C8" alt="Airbyte" className="h-full w-full object-contain" /></div>
           <div className="min-w-0"><div className="font-mono text-[10px] font-semibold tracking-[.16em] text-[#7565c4] sm:text-xs">CONTROL PLANE</div><div className="mt-0.5 text-lg font-bold tracking-tight text-[#191824] sm:text-xl">Airbyte Cloud / Self-Managed</div><p className="mt-1 text-xs leading-5 text-[#666477] sm:text-sm">Connection configuration, job state and sync metadata.</p></div>
         </div>
       </div>
@@ -75,13 +75,13 @@ function MigrationFlow() {
           <div className="mt-3 text-lg font-extrabold tracking-tight text-[#17152a] sm:text-xl">ArcticShift</div>
           <div className="mt-1 font-mono text-[10px] font-semibold tracking-[.16em] text-[#51457f]">ORCHESTRATION LAYER</div>
           <p className="mt-3 max-w-[250px] text-xs leading-5 text-[#39334f]">Configure, launch and observe migrations. Airbyte's data plane executes the sync.</p>
-          <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/40 px-3 py-1.5 text-[9px] font-bold tracking-[.12em] text-[#4e4477]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> SECRETS STAY WITH YOUR CONNECTED ENGINE</div>
+          <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/40 px-3 py-1.5 text-[9px] font-bold tracking-[.12em] text-[#4e4477]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> CREDENTIALS MANAGED BY CONNECTED AIRBYTE INSTANCE</div>
         </div>
         <div className="relative z-10 rounded-xl border border-dashed border-[#c7c5d1] bg-white/20 p-3 sm:p-4">
           <div className="mb-3 flex items-center gap-2"><span className="h-px flex-1 bg-[#d1cfda]"/><span className="font-mono text-[10px] font-semibold tracking-[.16em] text-[#6d6b79]">DESTINATIONS</span><span className="h-px flex-1 bg-[#d1cfda]"/></div>
           <div className="space-y-2.5">{flowDestinations.map(item => <FlowEndpoint key={item.name} {...item}/>)}</div>
         </div>
-        <svg aria-hidden="true" viewBox="0 0 1000 300" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 z-0 hidden h-full w-full lg:block">
+        <svg aria-hidden="true" viewBox="0 0 1000 300" preserveAspectRatio="none" className="connector-flow-illustration pointer-events-none absolute inset-0 z-0 hidden h-full w-full lg:block">
           <defs><linearGradient id="architecture-flow" x1="0" x2="1"><stop offset="0" stopColor="#7868c9"/><stop offset=".5" stopColor="#5f78dc"/><stop offset="1" stopColor="#7665c8"/></linearGradient></defs>
           <path d="M 270 150 L 390 150 M 610 150 L 730 150" fill="none" stroke="url(#architecture-flow)" strokeWidth="2" strokeDasharray="6 6" opacity=".9"/>
           <circle r="4" fill="#7665c8"><animateMotion dur="2.1s" repeatCount="indefinite" path="M 270 150 L 390 150"/></circle>
@@ -90,7 +90,7 @@ function MigrationFlow() {
           <circle r="3" fill="#8b7ad8"><animateMotion dur="3s" begin="-1.2s" repeatCount="indefinite" path="M 610 150 L 730 150"/></circle>
         </svg>
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center font-mono text-[9px] font-semibold tracking-[.12em] text-[#6e6a7d] sm:text-[10px]"><span>PRIVATE ROUTES / CONNECTIVITY</span><span className="text-[#aaa5bd]">•</span><span>RECORDS MOVE THROUGH AIRBYTE</span><span className="text-[#aaa5bd]">•</span><span>OBSERVABILITY BY ARCTICSHIFT</span></div>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center font-mono text-[9px] font-semibold tracking-[.12em] text-[#6e6a7d] sm:text-[10px]"><span>SOURCE CONNECTIVITY</span><span className="text-[#aaa5bd]">•</span><span>DATA PLANE TRANSFER</span><span className="text-[#aaa5bd]">•</span><span>OBSERVABILITY BY ARCTICSHIFT</span></div>
     </div>
   </section>;
 }
