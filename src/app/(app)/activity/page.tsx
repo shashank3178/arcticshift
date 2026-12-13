@@ -86,7 +86,7 @@ export default function ActivityPage() {
             <th className="hidden xl:table-cell">JOB ID</th><th>PIPELINE</th>
             <th className="hidden lg:table-cell">PROJECT</th><th className="hidden xl:table-cell">TYPE</th>
             <th>STATUS</th><th>ROWS LOADED</th><th>TRANSFERRED</th>
-            <th className="hidden lg:table-cell">CREATED</th><th>MONITOR</th><th></th>
+            <th className="hidden lg:table-cell">CREATED</th><th>ACTIONS</th>
           </tr></thead>
           <tbody>
             {jobs.map(job => <tr key={job.id}>
@@ -98,10 +98,9 @@ export default function ActivityPage() {
               <td className="text-xs">{rows(job.rowsSynced)}</td>
               <td className="text-xs">{bytes(job.bytesSynced)}</td>
               <td className="hidden lg:table-cell text-xs">{new Date(job.createdAt).toLocaleString()}</td>
-              <td><a className="btn" href={'/activity/' + job.id}><Activity size={13}/> Monitor</a></td>
-              <td><button className="btn" onClick={() => refresh(job.id)}><RefreshCw size={13}/> Refresh</button></td>
+              <td><div className="flex flex-nowrap items-center gap-2 whitespace-nowrap"><a className="btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap" href={'/activity/' + job.id}><Activity size={13} className="shrink-0"/><span>Monitor</span></a><button className="btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap" onClick={() => refresh(job.id)}><RefreshCw size={13} className="shrink-0"/><span>Refresh</span></button></div></td>
             </tr>)}
-            {!jobs.length && <tr><td colSpan={10} className="py-12 text-center muted">No migration jobs have been started.</td></tr>}
+            {!jobs.length && <tr><td colSpan={9} className="py-12 text-center muted">No migration jobs have been started.</td></tr>}
           </tbody>
         </table>
       </div>
