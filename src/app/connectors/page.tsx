@@ -3,6 +3,7 @@ import { ArrowRight, ExternalLink } from 'lucide-react';
 import PublicNavbar from '@/components/PublicNavbar';
 import RevealOnScroll from '@/components/RevealOnScroll';
 import { BRAND_MARKS } from '@/components/ArcticShiftVortex/brandMarks';
+import MigrationFlow from '@/components/MigrationFlow';
 
 export const metadata = {
   title: 'Connectors | ArcticShift',
@@ -34,78 +35,7 @@ function ConnectorLogo({ logo, name, color, size = 'md' }: { logo: string; name:
   </span>;
 }
 
-const flowSources = [
-  { name: 'PostgreSQL', logo: 'postgresql', color: '#4169e1' },
-  { name: 'MySQL', logo: 'mysql', color: '#00758f' },
-  { name: 'MongoDB', logo: 'mongodb', color: '#47a248' },
-];
-const flowDestinations = [
-  { name: 'Snowflake', logo: 'snowflake', color: '#29b5e8' },
-  { name: 'BigQuery', logo: 'googlebigquery', color: '#4285f4' },
-  { name: 'Databricks', logo: 'databricks', color: '#ff3621' },
-];
-const flowColors = ['#4778e8', '#159c9a', '#e05b55'];
 
-function FlowEndpoint({ name, logo, color }: { name: string; logo: string; color: string }) {
-  return <div className="relative z-10 flex h-[58px] w-fit max-w-full items-center gap-2.5 rounded-xl border border-white/90 bg-gradient-to-br from-white/95 via-white/80 to-[#e9e9f5]/75 px-3 shadow-[0_10px_24px_-15px_rgba(39,35,83,.38),inset_0_1px_0_rgba(255,255,255,.98),inset_0_-1px_0_rgba(122,113,164,.10)] backdrop-blur-xl">
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/90 bg-white/80 shadow-[inset_0_1px_2px_rgba(255,255,255,.9),0_2px_5px_rgba(35,32,66,.06)]"><ConnectorLogo logo={logo} name={name} color={color} size="sm"/></span>
-    <span className="whitespace-nowrap text-left text-xs font-semibold leading-5 text-[#30303b] sm:text-[13px]">{name}</span>
-  </div>;
-}
-
-function MigrationFlow() {
-  return <section aria-label="ArcticShift migration architecture" className="relative overflow-hidden rounded-[22px] border border-[#d8d5e7] bg-[#eeedf5] px-4 py-6 text-[#181824] shadow-[0_24px_70px_-45px_rgba(39,35,83,.35)] sm:px-7 sm:py-8 lg:px-9">
-    <div className="pointer-events-none absolute inset-0 opacity-60" style={{backgroundImage:'radial-gradient(circle at 50% 48%, rgba(124,103,220,.12), transparent 40%), linear-gradient(rgba(98,88,145,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(98,88,145,.035) 1px, transparent 1px)',backgroundSize:'auto, 28px 28px, 28px 28px'}}/>
-    <div className="relative mx-auto max-w-[1120px]">
-      <div className="mx-auto mb-5 flex w-fit items-center gap-3 rounded-full border border-white/90 bg-gradient-to-br from-white/95 to-[#efedfa]/85 px-4 py-2 shadow-[0_8px_22px_-14px_rgba(39,35,83,.4),inset_0_1px_0_white] backdrop-blur-xl">
-        <img src="https://cdn.simpleicons.org/airbyte/7767C8" alt="Airbyte" className="h-5 w-5 object-contain"/>
-        <span className="text-xs font-semibold tracking-tight text-[#29263d]">Airbyte Cloud / Self-Managed</span>
-        <span className="hidden rounded-full bg-[#f0edfb] px-2 py-1 font-mono text-[9px] font-semibold tracking-wider text-[#7565c4] sm:inline">CONTROL PLANE</span>
-      </div>
-      <div className="relative grid items-center gap-5 lg:min-h-[330px] lg:grid-cols-[minmax(0,1fr)_210px_minmax(0,1fr)] lg:gap-8">
-        <div className="relative z-10 flex flex-col items-start gap-5 lg:gap-7">
-          {flowSources.map(item => <FlowEndpoint key={item.name} {...item}/>)}
-        </div>
-        <div className="relative z-10 order-first flex min-h-[170px] flex-col items-center justify-center rounded-[22px] border border-white/90 bg-gradient-to-br from-white/85 via-white/65 to-[#e7e3f7]/80 px-4 py-5 text-center shadow-[0_22px_42px_-25px_rgba(48,40,100,.42),inset_0_1px_0_rgba(255,255,255,.98),inset_0_-2px_0_rgba(118,105,172,.12)] backdrop-blur-2xl lg:order-none lg:min-h-[210px] lg:transform lg:translate-y-0">
-          <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent"/>
-          <div className="flex h-[76px] w-[76px] items-center justify-center rounded-full border border-white bg-gradient-to-br from-white to-[#eeebfa] p-4 shadow-[0_10px_25px_-12px_rgba(118,101,200,.45),inset_0_1px_0_white]">
-            <img src="/arcticshift-icon-color.svg" alt="ArcticShift" className="h-full w-full object-contain"/>
-          </div>
-          <div className="mt-3 text-lg font-extrabold tracking-tight text-[#17152a]">ArcticShift</div>
-          <div className="mt-1 font-mono text-[9px] font-bold tracking-[.16em] text-[#6657a5]">ORCHESTRATION</div>
-          <p className="mt-2 max-w-[180px] text-[11px] leading-4 text-[#666477]">Configure and observe migrations while Airbyte executes each sync.</p>
-        </div>
-        <div className="relative z-10 flex flex-col items-end gap-5 lg:gap-7">
-          {flowDestinations.map(item => <FlowEndpoint key={item.name} {...item}/>)}
-        </div>
-        <svg aria-hidden="true" viewBox="0 0 1000 330" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 z-0 hidden h-full w-full lg:block">
-          <defs>
-            {flowColors.map((color,index) => <linearGradient key={color} id={'migration-gradient-'+index} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor={color} stopOpacity=".3"/><stop offset=".5" stopColor={color}/><stop offset="1" stopColor={color} stopOpacity=".75"/></linearGradient>)}
-            <filter id="migration-fiber-glow" x="-30%" y="-150%" width="160%" height="400%"><feGaussianBlur stdDeviation="4"/></filter>
-          </defs>
-          {flowColors.map((color,index) => {
-            const y = 55 + index * 110;
-            const left = 'M 285 '+y+' C 330 '+y+' 355 165 405 165';
-            const right = 'M 595 165 C 645 165 670 '+y+' 715 '+y;
-            return <g key={color}>
-              {[left,right].map((d,part) => <g key={part}>
-                <path d={d} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" opacity=".16" filter="url(#migration-fiber-glow)"/>
-                <path d={d} fill="none" stroke={'url(#migration-gradient-'+index+')'} strokeWidth="2.5" strokeLinecap="round" opacity=".9"/>
-                <path d={d} fill="none" stroke="#fff" strokeWidth="1.15" strokeLinecap="round" strokeDasharray="2 18" opacity=".95">
-                  <animate attributeName="stroke-dashoffset" from={part===0?'0':'-20'} to={part===0?'-80':'-100'} dur={(2.4+index*.25)+'s'} repeatCount="indefinite"/>
-                </path>
-                <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeDasharray="34 180" opacity=".8">
-                  <animate attributeName="stroke-dashoffset" from={part===0?'0':'-34'} to="-214" dur={(3.2+index*.3)+'s'} repeatCount="indefinite"/>
-                </path>
-              </g>)}
-            </g>;
-          })}
-        </svg>
-      </div>
-      <p className="mt-5 text-center text-[10px] leading-5 text-[#777483]">Illustrative migration routes · Airbyte handles data movement; ArcticShift coordinates and observes the workflow.</p>
-    </div>
-  </section>;
-}
 
 export default function ConnectorsPage() {
   return <main className="min-h-screen bg-[#f7f7f8] pt-[68px] text-[#17171b]">
