@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import PublicNavbar from '@/components/PublicNavbar';
 import { connectorTemplates } from '@/lib/connectors/catalog';
 import {
   Activity, ArrowDownToLine, ArrowLeftRight, ArrowUpRight, Boxes, BookOpen,
@@ -49,21 +50,10 @@ function Note({ children }: { children: React.ReactNode }) {
 export default function DocsPage() {
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-black shadow-[0_4px_18px_rgba(0,0,0,.28)]">
-        <div className="mx-auto flex h-[68px] max-w-[1500px] items-center justify-between gap-6 px-5 lg:px-8">
-          <Link href="/" aria-label="ArcticShift home" className="flex shrink-0 items-center">
-            <img src="https://res.cloudinary.com/ddtqsfyj/image/upload/v1796382766/arcticshift-inverse-2048.png" alt="ArcticShift" className="h-18 w-auto max-w-[205px] object-contain" />
-          </Link>
-          <nav className="flex shrink-0 items-center gap-4 text-[12px] font-semibold"><Link href="/connectors" className="hidden text-white/80 transition hover:text-white sm:inline">Connectors</Link>
-            <Link href="/auth/login?returnTo=/dashboard" className="hidden text-white/80 transition hover:text-white sm:inline">Sign in</Link>
-            <Link href="/dashboard" className="bg-white px-4 py-2.5 text-[#111116] transition hover:bg-cyan-100">Open workspace <ArrowUpRight size={13} className="ml-1 inline" /></Link>
-          </nav>
-        </div>
-      </header>
-
+      <PublicNavbar />
       <div className="mx-auto max-w-[1500px] px-4 pb-16 pt-[92px] sm:px-6 lg:px-8">
         <div className="grid items-start gap-8 lg:grid-cols-[250px_minmax(0,1fr)] xl:gap-12">
-          <aside className="z-40 max-h-[calc(100vh-108px)] overflow-y-auto rounded-xl border p-3 lg:fixed" style={{ top: '84px', left: 'max(24px, calc((100vw - 1500px) / 2 + 32px))', width: '250px', borderColor: 'var(--line)', background: 'var(--panel)' }}>
+          <aside className="z-40 max-h-[240px] w-full overflow-y-auto rounded-xl border p-3 lg:fixed lg:left-[max(24px,calc((100vw-1500px)/2+32px))] lg:top-[84px] lg:max-h-[calc(100vh-108px)] lg:w-[250px]" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
             <nav aria-label="Documentation sidebar" className="space-y-4">
               {groups.map(group => <div key={group.title}>
                 <div className="mb-1 px-2 text-[9px] font-bold tracking-[.16em] muted">{group.title}</div>
@@ -75,8 +65,8 @@ export default function DocsPage() {
             </div>
           </aside>
 
-          <main className="min-w-0 space-y-6 lg:col-start-2">
-            <section id="overview" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+          <main className="min-w-0 space-y-6 break-words lg:col-start-2">
+            <section id="overview" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="01">Platform overview</SectionHeading>
               <p className="text-sm leading-7 muted">ArcticShift is the management and orchestration layer around data movement. It organizes workspaces, projects, service installations, source and destination integrations, pipeline configuration, and execution history. The connected execution service performs connector operations and transfers records.</p>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -85,7 +75,7 @@ export default function DocsPage() {
               <Note><b>Important distinction:</b> creating a connector stores connection configuration; creating a pipeline defines a replication workflow; running a pipeline starts a sync job. These are separate actions and success at one stage does not guarantee success at the next.</Note>
             </section>
 
-            <section id="concepts" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="concepts" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="02">Core concepts</SectionHeading>
               <div className="space-y-3 text-sm leading-6">
                 <p><b>Workspace:</b> the tenant boundary used to organize members and resources.</p>
@@ -99,7 +89,7 @@ export default function DocsPage() {
               <Note>These terms follow the general source → stream → destination → connection model described in <a className="font-semibold underline" href="https://docs.airbyte.com/platform/using-airbyte/core-concepts" target="_blank" rel="noreferrer">Airbyte's core concepts</a>. ArcticShift's screens, API contracts, and available features remain the source of truth for this application.</Note>
             </section>
 
-            <section id="workspace" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="workspace" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="03">Workspace setup</SectionHeading>
               <ol className="list-decimal space-y-2 pl-5 text-sm leading-6">
                 <li>Sign in and create or select the workspace you want to use.</li>
@@ -111,7 +101,7 @@ export default function DocsPage() {
               <Note><b>Network reachability:</b> a hosted worker cannot connect to a database address such as <code>localhost</code> on your laptop. The database must be reachable from the worker, or the execution service must run in a network that can reach it. Apply firewall allowlists and TLS as appropriate.</Note>
             </section>
 
-            <section id="source" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="source" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="04">Configure a source</SectionHeading>
               <p className="text-sm leading-7 muted">A source is the system from which records are read. It may be a database, warehouse, SaaS API, or file/object store. Source connector requirements vary: a database connector may need host, port, database, schema, and credentials, while an API connector may need a base URL, authentication, and rate-limit settings.</p>
               <ol className="list-decimal space-y-2 pl-5 text-sm leading-6">
@@ -125,7 +115,7 @@ export default function DocsPage() {
               <Note>For database sources, grant only the permissions required to list schemas and read the selected tables. Some sources that use change data capture require additional database-level configuration; follow the documentation for the exact source connector and version.</Note>
             </section>
 
-            <section id="destination" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="destination" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="05">Configure a destination</SectionHeading>
               <p className="text-sm leading-7 muted">A destination is the system where replicated records are written. Common destinations include databases, warehouses, data lakes, and object storage. Destination configuration often includes a target database/schema, bucket/container, region, and credentials or workload identity.</p>
               <ol className="list-decimal space-y-2 pl-5 text-sm leading-6">
@@ -138,7 +128,7 @@ export default function DocsPage() {
               <Note>Do not assume a source connector's JSON can be reused for a destination. Even when the same product supports both directions, source and destination connectors can have different configuration schemas and capabilities.</Note>
             </section>
 
-            <section id="connector-config" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="connector-config" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <span id="connectors" className="scroll-mt-24" /><SectionHeading number="06">Connector JSON: what the fields mean</SectionHeading>
               <p className="text-sm leading-7 muted">The Integrations form provides a starter JSON object for each connector and direction. It is a convenience template, not a universal connector schema and not a complete Airbyte protocol manifest. Field names, types, required values, authentication methods, and optional settings are connector- and version-specific.</p>
               <div className="overflow-x-auto rounded-lg border" style={{ borderColor: 'var(--line)' }}>
@@ -175,7 +165,7 @@ export default function DocsPage() {
               </div>
             </section>
 
-            <section id="discover" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="discover" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="07">Discover streams</SectionHeading>
               <p className="text-sm leading-7 muted">Discovery asks the source connector what data is available. A discovered catalog may include streams, namespaces, JSON schemas, primary keys, and supported sync capabilities. A stream often corresponds to a table for relational sources, but it is not always a table.</p>
               <ol className="list-decimal space-y-2 pl-5 text-sm leading-6">
@@ -188,7 +178,7 @@ export default function DocsPage() {
               <Note>Discovery is not the same as syncing. A stream appearing in the catalog means the source connector reported it; it does not mean records have already been transferred or that the destination is writable.</Note>
             </section>
 
-            <section id="pipelines" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="pipelines" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="08">Create a pipeline</SectionHeading>
               <ol className="list-decimal space-y-2 pl-5 text-sm leading-6">
                 <li>Open <Link className="font-semibold underline" href="/pipelines/new">Create pipeline</Link> from the Pipelines page.</li>
@@ -201,7 +191,7 @@ export default function DocsPage() {
               <Note>Creating the pipeline saves its configuration. Use <b>Run now</b> when you want to initiate an immediate sync. Review destructive write modes before using them against a destination containing important data.</Note>
             </section>
 
-            <section id="sync-modes" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="sync-modes" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="09">Understand sync modes</SectionHeading>
               <p className="text-sm leading-7 muted">A sync mode combines how a source is read with how the destination is written. The actual choices shown for a stream depend on the capabilities declared by both connectors.</p>
               <div className="space-y-3">
@@ -215,7 +205,7 @@ export default function DocsPage() {
               <a className="inline-flex items-center gap-1 text-xs font-semibold underline" href="https://docs.airbyte.com/platform/using-airbyte/core-concepts/sync-modes" target="_blank" rel="noreferrer">Read Airbyte's sync mode reference <ArrowUpRight size={12} /></a>
             </section>
 
-            <section id="schedule" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="schedule" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="10">Schedules and destination namespaces</SectionHeading>
               <h3 className="text-sm font-bold">Scheduling</h3>
               <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
@@ -229,7 +219,7 @@ export default function DocsPage() {
               <Note>Destination namespace behavior is connector-specific. Some destinations use a schema/database, others use a bucket, catalog, or container. Use only the fields and options exposed by the selected destination connector.</Note>
             </section>
 
-            <section id="monitor" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="monitor" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="11">Run and monitor a pipeline</SectionHeading>
               <ol className="list-decimal space-y-2 pl-5 text-sm leading-6">
                 <li>Open <Link className="font-semibold underline" href="/pipelines">Pipelines</Link> and locate the pipeline.</li>
@@ -244,7 +234,7 @@ export default function DocsPage() {
               </div>
             </section>
 
-            <section id="security" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="security" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="12">Security best practices</SectionHeading>
               <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
                 <li>Use separate, least-privilege credentials for each source and destination.</li>
@@ -258,7 +248,7 @@ export default function DocsPage() {
               <Note>ArcticShift encrypts stored service credentials server-side. This does not remove the need to protect the original database credentials, restrict worker network access, and apply the authorization model of each connected provider.</Note>
             </section>
 
-            <section id="troubleshooting" className="surface scroll-mt-24 space-y-4 p-5 sm:p-7">
+            <section id="troubleshooting" className="surface scroll-mt-24 space-y-4 p-4 sm:p-7">
               <SectionHeading number="13">Troubleshooting</SectionHeading>
               <div className="space-y-4">
                 {[{ q: 'The service installation test fails', a: 'Check the service base URL, workspace identifier, API credentials, deployment type, outbound network access, and whether the service is healthy. This test does not test database credentials.' }, { q: 'Connector creation rejects the JSON', a: 'Validate JSON syntax first. Then compare field names, value types, required fields, and authentication structure with the exact connector version specification. Remove unsupported keys and replace all placeholders.' }, { q: 'Stream discovery returns no streams', a: 'Check source permissions, selected database/schema, connector type and version, service installation/workspace compatibility, and source reachability. Confirm that the source connector supports discovery for the configured resource.' }, { q: 'A stream is missing after discovery', a: 'Confirm that the source account can list the relevant schema/table or API resource. Refresh discovery after schema or permission changes and inspect connector logs for skipped or inaccessible resources.' }, { q: 'The pipeline fails during writing', a: 'Check destination permissions, namespace existence, supported data types, schema constraints, destination capacity, and whether the selected sync mode is supported.' }, { q: 'A run is slow or repeatedly times out', a: 'Review source query performance, API rate limits, network latency, worker resources, batch settings supported by the connector, and destination write throughput.' }, { q: 'The destination contains duplicates', a: 'Check whether the selected mode appends records, whether incremental state/cursor is configured correctly, and whether the destination supports deduplication for that stream. Validate primary-key assumptions.' }].map(item => <details key={item.q} className="rounded-lg border p-4" style={{ borderColor: 'var(--line)' }}><summary className="cursor-pointer text-sm font-semibold">{item.q}</summary><p className="mt-3 text-sm leading-6 muted">{item.a}</p></details>)}
