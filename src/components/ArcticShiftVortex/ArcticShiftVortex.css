@@ -40,7 +40,23 @@
   pointer-events: none;
   padding: 0 4vw;
 }
+.asv__center::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 50%;
+  width: clamp(210px, 29vw, 340px);
+  height: clamp(120px, 18vw, 190px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.72) 38%, rgba(0, 0, 0, 0) 74%);
+  filter: blur(22px);
+  pointer-events: none;
+}
 .asv__center > * {
+  position: relative;
+  z-index: 1;
   pointer-events: auto;
   margin-block: 0;
 }
