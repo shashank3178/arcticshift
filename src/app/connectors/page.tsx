@@ -55,11 +55,11 @@ function MigrationFlow() {
         </div>
         <svg aria-hidden="true" viewBox="0 0 1000 210" preserveAspectRatio="none" className="connector-flow-illustration pointer-events-none absolute inset-0 z-0 hidden h-full w-full md:block">
           <defs><linearGradient id="migration-flow-gradient"><stop offset="0" stopColor="#60a5fa"/><stop offset=".5" stopColor="#67e8f9"/><stop offset="1" stopColor="#a78bfa"/></linearGradient></defs>
-          <path d="M 285 105 L 390 105" stroke="url(#migration-flow-gradient)" strokeWidth="2" opacity=".7" fill="none"/><path d="M 610 105 L 715 105" stroke="url(#migration-flow-gradient)" strokeWidth="2" opacity=".7" fill="none"/>
-          <circle r="4" fill="#67e8f9"><animateMotion dur="2.4s" repeatCount="indefinite" path="M 280 105 L 390 105"/></circle>
-          <circle r="3" fill="#93c5fd"><animateMotion dur="3.1s" begin="-.8s" repeatCount="indefinite" path="M 280 105 L 390 105"/></circle>
-          <circle r="4" fill="#c4b5fd"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 610 105 L 720 105"/></circle>
-          <circle r="3" fill="#67e8f9"><animateMotion dur="3.4s" begin="-1.4s" repeatCount="indefinite" path="M 610 105 L 720 105"/></circle>
+          <path d="M 305 105 L 337 105" stroke="url(#migration-flow-gradient)" strokeWidth="2" opacity=".7" fill="none"/><path d="M 687 105 L 719 105" stroke="url(#migration-flow-gradient)" strokeWidth="2" opacity=".7" fill="none"/>
+          <circle r="4" fill="#67e8f9"><animateMotion dur="2.4s" repeatCount="indefinite" path="M 305 105 L 337 105"/></circle>
+          <circle r="3" fill="#93c5fd"><animateMotion dur="3.1s" begin="-.8s" repeatCount="indefinite" path="M 305 105 L 337 105"/></circle>
+          <circle r="4" fill="#c4b5fd"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 687 105 L 719 105"/></circle>
+          <circle r="3" fill="#67e8f9"><animateMotion dur="3.4s" begin="-1.4s" repeatCount="indefinite" path="M 687 105 L 719 105"/></circle>
         </svg>
         <div className="pointer-events-none absolute left-[25%] right-[25%] top-1/2 hidden h-px bg-gradient-to-r from-blue-400/0 via-cyan-300/40 to-violet-400/0 md:block" />
         <svg aria-hidden="true" viewBox="0 0 100 514" preserveAspectRatio="none" className="connector-flow-illustration pointer-events-none absolute inset-0 z-0 h-full w-full md:hidden">
