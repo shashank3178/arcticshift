@@ -63,12 +63,12 @@
 }
 
 .asv__tagline {
-  margin: 1.1em 0 0;
+  margin: 0.45em 0 0;
   font-family: "Inter", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
   font-weight: 400;
   font-size: clamp(0.82rem, 1.05vw, 1.05rem);
   letter-spacing: 0.01em;
-  color: rgba(226, 228, 234, 0.74);
+  color: rgba(241, 245, 249, 0.9);
   text-shadow: 0 0 14px #000, 0 0 28px rgba(0,0,0,0.9);
   pointer-events: none;
 }
@@ -99,7 +99,7 @@
   align-items: center;
   justify-content: center;
   gap: 1.25rem;
-  margin-top: 0.4rem;
+  margin-top: 0.15rem;
   min-height: 46px;
   padding: 0 1.25rem;
   border: 0;
@@ -121,5 +121,5 @@
   outline-offset: 4px;
 }
 @media (max-width: 480px) {
-  .asv__cta { margin-top: 0.35rem; }
+  .asv__cta { margin-top: 0.15rem; }
 }
