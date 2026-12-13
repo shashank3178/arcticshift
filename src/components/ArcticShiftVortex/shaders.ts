@@ -54,6 +54,30 @@ void main() {
 /*  tiles are visibly swallowed by the gravity well and the horizon.   */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/*  Subtle background lift around (not inside) the event horizon       */
+/* ------------------------------------------------------------------ */
+
+export const BACKGROUND_FRAG = /* glsl */ `
+precision highp float;
+uniform vec2 uRes;
+uniform float uRH;
+
+void main() {
+  vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / (uRes.y * 0.5);
+  float r = length(p);
+
+  // Keep the central horizon dark. Lift only the surrounding annulus,
+  // then smoothly return to the original dark background farther out.
+  float rise = smoothstep(uRH * 1.12, uRH * 2.15, r);
+  float fall = 1.0 - smoothstep(uRH * 4.0, uRH * 6.0, r);
+  float halo = rise * fall;
+  vec3 base = vec3(0.012, 0.014, 0.020);
+  vec3 lifted = vec3(0.045, 0.055, 0.078);
+  gl_FragColor = vec4(mix(base, lifted, halo), 1.0);
+}
+`;
+
 export const HOLE_VERT = /* glsl */ `
 void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
