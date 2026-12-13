@@ -33,6 +33,20 @@ function dateOf(value: unknown): Date | null {
   const date = typeof value === 'number' ? new Date(value < 1e12 ? value * 1000 : value) : new Date(String(value));
   return Number.isNaN(date.getTime()) ? null : date;
 }
+
+function configuredStreams(configuration: unknown) {
+  if (!configuration || typeof configuration !== 'object' || Array.isArray(configuration)) return [];
+  const values = (configuration as Record<string, unknown>).streams;
+  if (!Array.isArray(values)) return [];
+  return values.flatMap(value => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+    const stream = value as Record<string, unknown>;
+    const name = typeof stream.name === 'string' ? stream.name : '';
+    if (!name) return [];
+    return [{ name, namespace: typeof stream.namespace === 'string' ? stream.namespace : null, syncMode: typeof stream.syncMode === 'string' ? stream.syncMode : null }];
+  });
+}
+
 async function readSamples(jobId: string) {
   const rows = await db.jobMetricSample.findMany({ where: { jobId }, orderBy: { sampledAt: 'desc' }, take: 120 });
   return rows.reverse().map(sample => ({
@@ -62,7 +76,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({
       job: { id: job.id, status: job.status, externalJobId: job.externalJobId, startedAt: job.startedAt, finishedAt: job.finishedAt, duration: job.duration, errorSummary: job.errorSummary, pipeline: { id: job.pipeline.id, name: job.pipeline.name } },
       metrics: { bytesSynced: job.bytesSynced?.toString() ?? null, rowsSynced: job.rowsSynced?.toString() ?? null, durationSeconds: job.duration, startedAt: job.startedAt?.toISOString() ?? null },
-      origin: 'local_snapshot', samples,
+      origin: 'local_snapshot', samples, streams: configuredStreams(job.pipeline.configuration),
       warning: 'This Airbyte installation does not expose a supported job-detail endpoint. Webhook events and persisted snapshots remain available.',
     }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   }
@@ -148,7 +162,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({
       job: { ...updated, bytesSynced: updated.bytesSynced?.toString() ?? null, rowsSynced: updated.rowsSynced?.toString() ?? null, pipeline: { id: job.pipeline.id, name: job.pipeline.name } },
       metrics: { bytesSynced: persistedBytes?.toString() ?? null, rowsSynced: persistedRows?.toString() ?? null, durationSeconds: duration, startedAt: startedAt?.toISOString() ?? null },
-      origin: 'provider_api', executionDetails, samples, sampledAt: samples[samples.length - 1]?.at ?? null,
+      origin: 'provider_api', executionDetails, samples, streams: configuredStreams(job.pipeline.configuration), sampledAt: samples[samples.length - 1]?.at ?? null,
       metricQuality: {
         bytesSynced: bytesSynced != null ? 'OBSERVED' : persistedBytes != null ? 'STALE' : 'NOT_REPORTED',
         rowsSynced: rowsSynced != null ? 'OBSERVED' : persistedRows != null ? 'STALE' : 'NOT_REPORTED',
@@ -166,7 +180,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({
       job: { id: job.id, status: job.status, externalJobId: job.externalJobId, startedAt: job.startedAt, finishedAt: job.finishedAt, duration: job.duration, errorSummary: job.errorSummary, pipeline: { id: job.pipeline.id, name: job.pipeline.name } },
       metrics: { bytesSynced: job.bytesSynced?.toString() ?? null, rowsSynced: job.rowsSynced?.toString() ?? null, durationSeconds: job.duration, startedAt: job.startedAt?.toISOString() ?? null },
-      origin: 'local_snapshot', samples,
+      origin: 'local_snapshot', samples, streams: configuredStreams(job.pipeline.configuration),
       warning: error instanceof Error ? error.message : 'Live job status unavailable.',
     }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   }
