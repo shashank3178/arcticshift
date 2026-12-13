@@ -87,7 +87,7 @@ function MigrationFlow() {
             <filter id="migration-glow" x="-30%" y="-100%" width="160%" height="300%"><feGaussianBlur stdDeviation="3.5"/></filter>
           </defs>
           {flowColors.map((color, index) => {
-            const y = 86 + index * 88;
+            const y = 86 + index * 78;
             const path = 'M 275 ' + y + ' C 365 ' + y + ' 390 195 500 195 S 635 ' + y + ' 725 ' + y;
             return <g key={color}>
               <path d={path} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" opacity=".13" filter="url(#migration-glow)"/>
