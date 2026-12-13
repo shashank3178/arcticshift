@@ -202,7 +202,6 @@ export default function JobMonitorPage() {
           const matching = samples.filter(item => item.streamName === stream.name && (item.namespace ?? '') === (stream.namespace ?? ''));
           const latest = (key: string) => matching.filter(item => item.metricKey === key).sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0]?.numericValue ?? null;
           const fetched = latest('records_emitted'), committed = latest('records_committed'), bytes = latest('bytes_committed');
-          const hasActivity = fetched != null || committed != null || bytes != null;
           const state = status === 'SUCCEEDED' ? 'Completed' : status === 'FAILED' || status === 'INCOMPLETE' ? 'Failed' : status === 'CANCELLED' ? 'Cancelled' : status === 'PENDING' || status === 'QUEUED' ? 'Pending' : committed != null ? 'Migrating' : fetched != null ? 'Fetched · awaiting commit' : 'Awaiting Airbyte stats';
           return <tr key={stream.name + ':' + (stream.namespace ?? '')} className="border-t" style={{ borderColor: 'var(--line)' }}>
             <td className="py-2"><div className="font-medium">{stream.name}</div><div className="muted">{stream.namespace ?? 'Default namespace'}</div></td>
