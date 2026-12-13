@@ -25,7 +25,7 @@ const groups = ['Database', 'Warehouse', 'Cloud storage'];
 
 function ConnectorLogo({ logo, name, color }: { logo: string; name: string; color: string }) {
   return <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
-    <img src={'https://cdn.simpleicons.org/' + logo} alt={name + ' logo'} loading="lazy" className="h-full w-full object-contain" style={{ color }} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+    <img src={'https://cdn.simpleicons.org/' + logo + '/' + color.replace('#', '')} alt={name + ' logo'} loading="lazy" className="h-full w-full object-contain" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
   </div>;
 }
 
