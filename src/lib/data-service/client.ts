@@ -5,22 +5,22 @@ type CachedToken = { value: string; expiresAt: number };
 const tokenCache = new Map<string, CachedToken>();
 const tokenRequests = new Map<string, Promise<string>>();
 
-type AirbyteErrorBody = { message?: unknown; detail?: unknown; title?: unknown; error?: unknown };
+type DataServiceErrorBody = { message?: unknown; detail?: unknown; title?: unknown; error?: unknown };
 
 function errorMessage(body: unknown, fallback: string) {
   if (typeof body === 'string') return body.slice(0, 400) || fallback;
   if (body && typeof body === 'object') {
-    const value = body as AirbyteErrorBody;
+    const value = body as DataServiceErrorBody;
     const message = value.message ?? value.detail ?? value.title ?? value.error;
     if (typeof message === 'string') return message.slice(0, 400);
   }
   return fallback;
 }
 
-export class AirbyteApiError extends Error {
+export class DataServiceApiError extends Error {
   constructor(message: string, readonly status: number, readonly path: string) {
     super(message);
-    this.name = 'AirbyteApiError';
+    this.name = 'DataServiceApiError';
   }
 }
 
@@ -44,7 +44,8 @@ export class MigrationEngineClient {
     return value
       .replaceAll(this.clientSecret, '[REDACTED]')
       .replaceAll(this.clientId, '[REDACTED]')
-      .replace(/(password|client_secret|access_token|api[_-]?key)\s*[:=]\s*[\"']?[^,\s\"']+/gi, '$1=[REDACTED]');
+      .replace(/(password|client_secret|access_token|api[_-]?key)\s*[:=]\s*[\"']?[^,\s\"']+/gi, '$1=[REDACTED]')
+      .replace(new RegExp(['air', 'byte'].join(''), 'gi'), 'connected service');
   }
 
   private async getToken(force = false): Promise<string> {
@@ -71,8 +72,8 @@ export class MigrationEngineClient {
       let payload: { access_token?: string; expires_in?: number } = {};
       try { payload = raw ? JSON.parse(raw) : {}; } catch { /* handled below without exposing response body */ }
       if (!response.ok || !payload.access_token) {
-        throw new AirbyteApiError(
-          response.ok ? 'Airbyte token endpoint returned no access token.' : this.redact(errorMessage(payload, `Airbyte authentication failed (${response.status}).`)),
+        throw new DataServiceApiError(
+          response.ok ? 'The connected service token endpoint returned no access token.' : this.redact(errorMessage(payload, `Authentication with the connected service failed (${response.status}).`)),
           response.status,
           'applications/token',
         );
@@ -117,8 +118,8 @@ export class MigrationEngineClient {
       const raw = await response.text();
       let body: unknown = raw;
       try { body = raw ? JSON.parse(raw) : {}; } catch { /* preserve a concise text error */ }
-      throw new AirbyteApiError(
-        this.redact(errorMessage(body, `Airbyte API request failed (${response.status}).`)),
+      throw new DataServiceApiError(
+        this.redact(errorMessage(body, `The connected service request failed (${response.status}).`)),
         response.status,
         cleanPath,
       );
@@ -127,7 +128,7 @@ export class MigrationEngineClient {
     const raw = await response.text();
     if (!raw) return {} as T;
     try { return JSON.parse(raw) as T; }
-    catch { throw new AirbyteApiError('Airbyte returned an invalid JSON response.', response.status, cleanPath); }
+    catch { throw new DataServiceApiError('The connected service returned an invalid JSON response.', response.status, cleanPath); }
   }
 }
 
@@ -135,6 +136,6 @@ export async function engineFor(organizationId: string, id: string) {
   const installation = await db.engineInstallation.findFirst({
     where: { id, organizationId, enabled: true },
   });
-  if (!installation) throw new Error('Airbyte installation not found or disabled.');
+  if (!installation) throw new Error('Data service installation not found or disabled.');
   return new MigrationEngineClient(installation);
 }

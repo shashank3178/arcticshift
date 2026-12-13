@@ -1,6 +1,6 @@
 import { requireOrg } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { engineFor } from '@/lib/airbyte/client';
+import { engineFor } from '@/lib/data-service/client';
 import { NextResponse } from 'next/server';
 
 export async function GET(request: Request) {
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     select: { id: true, workspaceId: true },
   });
   if (!installation) {
-    return NextResponse.json({ error: { code: 'INSTALLATION_NOT_FOUND', message: 'Airbyte installation not found.' } }, { status: 404 });
+    return NextResponse.json({ error: { code: 'INSTALLATION_NOT_FOUND', message: 'the connected service installation not found.' } }, { status: 404 });
   }
   if (installation.workspaceId !== workspaceId) {
     return NextResponse.json({ error: { code: 'WORKSPACE_MISMATCH', message: 'The requested workspace does not match this installation.' } }, { status: 403 });
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     ]);
     return NextResponse.json({ sources, destinations, sourceDefinitions, destinationDefinitions, workspaceId, origin: 'live' });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Airbyte catalog request failed.';
-    return NextResponse.json({ error: { code: 'AIRBYTE_CATALOG_FAILED', message } }, { status: 502 });
+    const message = error instanceof Error ? error.message : 'the connected service catalog request failed.';
+    return NextResponse.json({ error: { code: 'DATA_CATALOG_FAILED', message } }, { status: 502 });
   }
 }

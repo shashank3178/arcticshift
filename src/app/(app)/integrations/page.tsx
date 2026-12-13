@@ -1,42 +1,248 @@
 'use client';
-import {useEffect,useMemo,useState} from 'react';
-import {Boxes,RefreshCw,Search,Plus} from 'lucide-react';
-import {JsonSchemaForm,initialSchemaValue,validateSchemaValue} from '@/components/json-schema-form';
 
-type AnyRecord=Record<string,any>;
-function rows(v:any):AnyRecord[]{if(Array.isArray(v))return v;if(Array.isArray(v?.data))return v.data;if(Array.isArray(v?.items))return v.items;return [];}
-export default function Integrations(){
- const [items,setItems]=useState<AnyRecord[]>([]),[inst,setInst]=useState<AnyRecord[]>([]),[projects,setProjects]=useState<AnyRecord[]>([]);
- const [catalog,setCatalog]=useState<AnyRecord|null>(null),[selectedInstall,setSelectedInstall]=useState(''),[q,setQ]=useState('');
- const [direction,setDirection]=useState<'SOURCE'|'DESTINATION'>('SOURCE'),[showForm,setShowForm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const [form,setForm]=useState({projectId:'',name:'',connectorType:'',definitionId:'',configuration:'{}'}),[configValues,setConfigValues]=useState<Record<string,unknown>>({});
- async function load(){try{const responses=await Promise.all([fetch('/api/integrations',{cache:'no-store',signal:AbortSignal.timeout(15000)}),fetch('/api/engine-installations',{cache:'no-store',signal:AbortSignal.timeout(15000)}),fetch('/api/projects',{cache:'no-store',signal:AbortSignal.timeout(15000)})]);const data=await Promise.all(responses.map(async r=>{const raw=await r.text();let j:any={};try{j=raw?JSON.parse(raw):{};}catch{throw new Error('The server returned an unreadable response. Check the terminal for the API error.');}if(!r.ok)throw new Error(j.error?.message??'Could not load integrations, installations, or projects.');return j;}));setItems(data[0].integrations??[]);setInst(data[1].installations??[]);setProjects(data[2].projects??[]);}catch(e){setError(e instanceof Error?e.message:'Unable to load integration data.');}}
- useEffect(()=>{load()},[]);
- const definitions=useMemo(()=>catalog?rows(direction==='SOURCE'?catalog.sourceDefinitions:catalog.destinationDefinitions):[],[catalog,direction]);
- const definition=(d:any)=>String(d.id??d.sourceDefinitionId??d.destinationDefinitionId??d.definitionId??'');
- const schemaFor=(d:any)=>d?.spec?.connectionSpecification??d?.spec?.connection_specification??d?.connectionSpecification??d?.configurationSchema??d?.specification?.connectionSpecification??null;
- const selectedDefinition=definitions.find(d=>definition(d)===form.definitionId);
- const selectedSchema=schemaFor(selectedDefinition);
- async function discover(i:any){setError('');setNotice('');if(!i.workspaceId){setError('Add a workspace ID to this installation first.');return;}setSelectedInstall(i.id);const r=await fetch('/api/integrations/catalog?installationId='+encodeURIComponent(i.id)+'&workspaceId='+encodeURIComponent(i.workspaceId),{cache:'no-store',signal:AbortSignal.timeout(35000)});const raw=await r.text();let j:any={};try{j=raw?JSON.parse(raw):{};}catch{throw new Error('Airbyte returned an unreadable catalog response. Check the server terminal for details.');}if(!r.ok){setError(j.error?.message??'Catalog unavailable ('+r.status+').');return;}setCatalog(j);setShowForm(true);}
- async function removeIntegration(id:string){if(!confirm('Delete this Airbyte connector? Pipelines using it must be removed first.'))return;setError('');try{const r=await fetch('/api/integrations/'+encodeURIComponent(id),{method:'DELETE',signal:AbortSignal.timeout(30000)});const raw=await r.text();let j:any={};try{j=raw?JSON.parse(raw):{};}catch{throw new Error('The server returned an unreadable response.');}if(!r.ok)throw new Error(j.error?.message??'Could not delete connector.');setNotice('Connector deleted.');await load();}catch(e){setError(e instanceof Error?e.message:'Could not delete connector.');}}
- async function createResource(){setBusy(true);setError('');setNotice('');try{let cfg:Record<string,unknown>;if(selectedSchema){const errors=validateSchemaValue(selectedSchema,configValues);if(errors.length)throw new Error(errors.slice(0,5).join(' · '));cfg=configValues;}else{const parsed=JSON.parse(form.configuration);if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw new Error('Configuration must be a JSON object.');cfg=parsed as Record<string,unknown>;}const def=selectedDefinition;const label=String(form.connectorType.trim()||def?.name||def?.sourceType||def?.destinationType||'custom');const r=await fetch('/api/integrations',{method:'POST',headers:{'content-type':'application/json','x-arctic-direction':direction},body:JSON.stringify({projectId:form.projectId,installationId:selectedInstall,name:form.name.trim(),definitionId:form.definitionId||undefined,connectorType:label,configuration:cfg}),signal:AbortSignal.timeout(45000)});const raw=await r.text();let j:any={};try{j=raw?JSON.parse(raw):{};}catch{throw new Error('The server returned an unreadable response. Check the terminal for the API error.');}if(!r.ok)throw new Error(j.error?.message??'Connector creation failed');setNotice(direction+' connector created successfully.');setForm({...form,name:'',configuration:'{}'});setConfigValues({});await load();}catch(e){setError(e instanceof Error?e.message:'Unable to create connector');}finally{setBusy(false);}}
- return <div className='space-y-6'>
-  <div><div className='text-xs muted font-semibold'>WORKSPACE / INTEGRATIONS</div><h1 className='text-2xl font-bold mt-1'>Integrations</h1><p className='text-sm muted mt-1'>Connect real Airbyte sources and destinations to your ArcticShift projects.</p></div>
-  {error&&<div className='surface p-3 text-sm text-red-500'>{error}</div>}{notice&&<div className='surface p-3 text-sm'>{notice}</div>}
-  <div className='grid gap-4 md:grid-cols-2'>{inst.map(i=><div className='surface p-4' key={i.id}><div className='flex items-center gap-2 font-semibold'><Boxes size={17}/>{i.name}</div><p className='text-xs muted mt-1'>{i.deploymentType} · {i.workspaceId||'Workspace ID required'}</p><button className='btn mt-4' onClick={()=>discover(i)}><RefreshCw size={14}/> Load workspace definitions</button></div>)}</div>
-  {catalog&&<section className='surface p-4 space-y-4'><div className='flex flex-wrap items-center justify-between gap-2'><div><h2 className='font-semibold'>Workspace custom connector definitions</h2><p className='text-xs muted mt-1'>Choose a workspace custom definition or enter a standard connector type slug. When a JSON Schema is available, ArcticShift renders fields from it.</p></div><button className='btn' onClick={()=>setShowForm(!showForm)}><Plus size={14}/> Configure connector</button></div>
-   <div className='flex gap-2'><button className={'btn '+(direction==='SOURCE'?'btn-primary':'')} onClick={()=>{setDirection('SOURCE');setForm({...form,definitionId:''})}}>Sources ({rows(catalog.sourceDefinitions).length})</button><button className={'btn '+(direction==='DESTINATION'?'btn-primary':'')} onClick={()=>{setDirection('DESTINATION');setForm({...form,definitionId:''})}}>Destinations ({rows(catalog.destinationDefinitions).length})</button></div>
-   {showForm&&<div className='grid gap-3 md:grid-cols-2 border-t pt-4' style={{borderColor:'var(--line)'}}>
-    <label className='text-xs font-semibold'>Project<select className='field mt-1' value={form.projectId} onChange={e=>setForm({...form,projectId:e.target.value})}><option value=''>Select project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-    <label className='text-xs font-semibold'>Connector type<input className='field mt-1' value={form.connectorType} onChange={e=>setForm({...form,connectorType:e.target.value})} placeholder={direction==='SOURCE'?'postgres':'bigquery'}/><span className='muted font-normal'>Use the Airbyte connector type slug, e.g. postgres, mysql, bigquery.</span></label>
-    <label className='text-xs font-semibold'>Custom definition (optional)<select className='field mt-1' value={form.definitionId} onChange={e=>{const next=e.target.value;const d=definitions.find(x=>definition(x)===next);setForm({...form,definitionId:next});setConfigValues(d&&schemaFor(d)?initialSchemaValue(schemaFor(d)):{});}}><option value=''>Use standard connector type</option>{definitions.map((d,i)=>{const id=definition(d);return id?<option key={id||i} value={id}>{d.name??id}{d.dockerImageTag?' · '+d.dockerImageTag:''}</option>:null;})}</select><span className='muted font-normal'>Only select this for a workspace custom connector.</span></label>
-    <label className='text-xs font-semibold md:col-span-2'>Resource name<input className='field mt-1' placeholder={direction==='SOURCE'?'Production Postgres':'Analytics Warehouse'} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
-    <div className='md:col-span-2 space-y-3'><div className='text-xs font-semibold'>Connector configuration</div>{selectedSchema?<JsonSchemaForm schema={selectedSchema} value={configValues} onChange={setConfigValues}/>:<><textarea className='field mt-1 font-mono text-xs min-h-40' spellCheck={false} value={form.configuration} onChange={e=>setForm({...form,configuration:e.target.value})}/><p className='text-xs muted'>Airbyte’s supported public API does not expose the connector-specification lookup needed to build forms for every standard connector. For definitions that include a specification, fields are rendered dynamically above; otherwise provide the connector configuration JSON. Credentials are sent to the server and then to Airbyte over HTTPS.</p></>}</div>
-    <div className='md:col-span-2 flex justify-end'><button className='btn btn-primary' disabled={busy||!form.projectId||!form.name.trim()||(!form.connectorType.trim()&&!form.definitionId)} onClick={createResource}>{busy?'Creating…':'Create '+direction.toLowerCase()}</button></div>
-   </div>}
-   <div className='grid gap-3 sm:grid-cols-2'>{definitions.slice(0,12).map((d,i)=><div className='rounded-lg p-3 text-sm' style={{background:'var(--bg)'}} key={definition(d)||i}><div className='font-semibold'>{d.name??d.sourceType??d.destinationType??'Connector'}</div><div className='text-xs muted mt-1'>{d.dockerRepository??d.documentationUrl??definition(d)}</div></div>)}</div>
-  </section>}
-  <section className='surface'><div className='p-4 flex flex-wrap justify-between gap-3'><h2 className='font-semibold'>Configured resources ({items.length})</h2><div className='relative'><Search size={14} className='absolute top-3 left-3 muted'/><input className='field pl-9 w-56' placeholder='Filter resources' value={q} onChange={e=>setQ(e.target.value)}/></div></div><div className='table-wrap'><table><thead><tr><th>RESOURCE</th><th>TYPE</th><th>DIRECTION</th><th>PROJECT</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase())).map(i=><tr key={i.id}><td className='font-semibold'>{i.name}</td><td>{i.connectorType}</td><td>{i.direction}</td><td>{i.project.name}</td><td><span className='badge'>{i.status}</span></td><td><button className='btn' onClick={()=>removeIntegration(i.id)}>Delete</button></td></tr>)}{!items.length&&<tr><td colSpan={6} className='text-center muted py-10'>No configured resources yet. Load workspace definitions to add your first connector.</td></tr>}</tbody></table></div></section>
-  <p className='text-xs muted'>Connector validation and stream discovery are performed by Airbyte when available. Airbyte’s public API does not expose a standalone check-connection endpoint, so connector creation is not represented as a successful credential test.</p>
- </div>;
+import { useEffect, useMemo, useState } from 'react';
+import { Boxes, Database, ShieldCheck, Trash2 } from 'lucide-react';
+import { connectorTemplates, getConnectorTemplate, type ConnectorDirection } from '@/lib/connectors/catalog';
+import { InlineError } from '@/components/inline-error';
+
+type Row = Record<string, any>;
+type Project = { id: string; name: string };
+type Installation = { id: string; name: string; workspaceId: string | null; deploymentType: string };
+
+async function readJson(response: Response) {
+  const raw = await response.text();
+  try { return raw ? JSON.parse(raw) : {}; }
+  catch { throw new Error(`The server returned an unreadable response (HTTP ${response.status}).`); }
+}
+
+export default function IntegrationsPage() {
+  const [items, setItems] = useState<Row[]>([]);
+  const [installations, setInstallations] = useState<Installation[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [query, setQuery] = useState('');
+  const [direction, setDirection] = useState<ConnectorDirection>('SOURCE');
+  const [connectorId, setConnectorId] = useState('postgres');
+  const [installationId, setInstallationId] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [resourceName, setResourceName] = useState('');
+  const [configuration, setConfiguration] = useState<Record<string, unknown>>({});
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [formSuggestion, setFormSuggestion] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const available = useMemo(() => connectorTemplates.filter(item => item.directions.includes(direction)), [direction]);
+  const selected = connectorTemplates.find(item => item.id === connectorId && item.directions.includes(direction)) ?? available[0];
+  const selectedConfig = selected ? getConnectorTemplate(selected.id, direction) : null;
+
+  function blankTemplate(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(blankTemplate);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, child]) => [key, blankTemplate(child)]));
+    if (typeof value === 'string' && /^<.*>$/.test(value)) return '';
+    return value;
+  }
+  function updateConfig(path: string[], next: unknown) {
+    setConfiguration(current => {
+      const clone = structuredClone(current);
+      let target: Record<string, unknown> = clone;
+      for (const part of path.slice(0, -1)) {
+        const child = target[part];
+        target[part] = child && typeof child === 'object' && !Array.isArray(child) ? { ...(child as Record<string, unknown>) } : {};
+        target = target[part] as Record<string, unknown>;
+      }
+      target[path[path.length - 1]] = next;
+      return clone;
+    });
+  }
+  function renderConfigField(key: string, value: unknown, path: string[] = [key]): React.ReactNode {
+    const label = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    if (value && typeof value === 'object' && !Array.isArray(value)) return <fieldset key={path.join('.')} className="rounded-lg border p-3 space-y-3" style={{ borderColor: 'var(--line)' }}><legend className="px-1 text-xs font-semibold">{label}</legend><div className="grid gap-3 md:grid-cols-2">{Object.entries(value as Record<string, unknown>).map(([childKey, child]) => renderConfigField(childKey, child, [...path, childKey]))}</div></fieldset>;
+    const secret = /password|secret|token|private.?key|credential|access.?key/i.test(key);
+    const longText = /credentials_json|service_account_json|private_key|json/i.test(key);
+    const input = typeof value === 'boolean'
+      ? <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={value} onChange={event => updateConfig(path, event.target.checked)}/>{label}</label>
+      : longText
+        ? <label className="block text-xs font-semibold">{label}<textarea className="field mt-1 min-h-28 font-mono text-xs" value={String(value ?? '')} onChange={event => updateConfig(path, event.target.value)} placeholder="Paste the credential content here"/></label>
+        : <label className="block text-xs font-semibold">{label}<input className="field mt-1" type={secret ? 'password' : typeof value === 'number' ? 'number' : 'text'} value={value == null ? '' : String(value)} onChange={event => updateConfig(path, typeof value === 'number' ? (event.target.value === '' ? '' : Number(event.target.value)) : event.target.value)} placeholder={key === 'host' ? 'db.example.com' : key === 'port' ? '5432' : label}/></label>;
+    return <div key={path.join('.')} className="min-w-0">{input}</div>;
+  }
+
+  useEffect(() => {
+    if (selectedConfig) setConfiguration(blankTemplate(selectedConfig) as Record<string, unknown>);
+  }, [connectorId, direction]);
+
+  async function load() {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const responses = await Promise.all([
+        fetch('/api/integrations', { cache: 'no-store' }),
+        fetch('/api/engine-installations', { cache: 'no-store' }),
+        fetch('/api/projects', { cache: 'no-store' }),
+      ]);
+      const values = await Promise.all(responses.map(readJson));
+      for (let i = 0; i < responses.length; i++) {
+        if (!responses[i].ok) throw new Error(values[i].error?.message ?? 'Could not load workspace resources.');
+      }
+      const integrationRows = values[0].integrations ?? [];
+      const installationRows = values[1].installations ?? [];
+      setItems(integrationRows);
+      setInstallations(installationRows);
+      setProjects(values[2].projects ?? []);
+      setInstallationId(current => current || installationRows.find((item: Installation) => item.workspaceId)?.id || '');
+      const requestedProject = new URLSearchParams(window.location.search).get('projectId');
+      if (requestedProject) setProjectId(requestedProject);
+      else setProjectId(current => current || (values[2].projects?.[0]?.id ?? ''));
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Could not load integrations.');
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { void load(); }, []);
+
+  async function createConnector() {
+    setFormError('');
+    setFormSuggestion('');
+    setNotice('');
+    if (!installationId) { setFormError('Select a service installation.'); return; }
+    if (!projectId) { setFormError('Select a project.'); return; }
+    if (!resourceName.trim() || resourceName.trim().length < 2) { setFormError('Enter a resource name with at least 2 characters.'); return; }
+    const installation = installations.find(item => item.id === installationId);
+    if (!installation?.workspaceId) { setFormError('This installation has no external workspace ID.'); setFormSuggestion('Open Connections, edit or recreate the installation with its service workspace ID, then return here.'); return; }
+
+    const parsed = configuration;
+    const requiredByConnector: Record<string, string[]> = {
+      postgres: ['host', 'port', 'database', 'username', 'password'], mysql: ['host', 'port', 'database', 'username', 'password'],
+      bigquery: ['project_id', 'dataset_id', 'credentials_json'], snowflake: ['account', 'database', 'warehouse', 'role', 'schema', 'username', 'password'],
+      redshift: ['host', 'port', 'database', 'username', 'password'], databricks: ['host', 'http_path', 'catalog', 'schema', 'access_token'],
+      mssql: ['host', 'database', 'username', 'password'], oracle: ['host', 'port', 'username', 'password', 'database'],
+      mongodb: ['host', 'port', 'database', 'user', 'password'], s3: ['bucket', 'aws_region'],
+      azure_blob_storage: ['azure_blob_storage_account_name', 'azure_blob_storage_account_key', 'azure_blob_storage_container_name'],
+      gcs: ['gcs_bucket', 'service_account_json'],
+    };
+    const missing = (requiredByConnector[connectorId] ?? []).filter(key => parsed[key] === undefined || parsed[key] === null || parsed[key] === '');
+    if (missing.length) { setFormError('Complete the required connection fields: ' + missing.join(', ') + '.'); setFormSuggestion('Check the highlighted connector details and try again.'); return; }
+    if (!Object.keys(parsed).length) { setFormError('This connector has no form fields available.'); return; }
+
+    setBusy(true);
+    try {
+      const response = await fetch('/api/integrations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-arctic-direction': direction },
+        body: JSON.stringify({
+          projectId, installationId, name: resourceName.trim(), connectorType: connectorId, configuration: { ...parsed, ...(connectorId === 'postgres' && direction === 'DESTINATION' ? { disable_type_dedupe: false } : {}) },
+        }),
+        signal: AbortSignal.timeout(45000),
+      });
+      const data = await readJson(response);
+      if (!response.ok) {
+        setFormError(data.error?.message ?? 'Connector creation failed.');
+        setFormSuggestion(data.error?.suggestion ?? 'Check the connector fields and service installation, then try again.');
+        return;
+      }
+      setNotice(direction === 'SOURCE' ? 'Source connector created.' : 'Destination connector created.');
+      setResourceName('');
+      await load();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Connector creation failed.');
+      setFormSuggestion('Check the service installation and network connectivity. Retry after correcting the issue.');
+    } finally { setBusy(false); }
+  }
+
+  async function removeConnector(id: string) {
+    if (!window.confirm('Delete this connector? Pipelines using it must be deleted first.')) return;
+    setLoadError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/integrations/' + encodeURIComponent(id), { method: 'DELETE' });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error?.message ?? 'Could not delete connector.');
+      setNotice('Connector deleted.');
+      await load();
+    } catch (error) { setLoadError(error instanceof Error ? error.message : 'Could not delete connector.'); }
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <div className="text-xs font-semibold tracking-widest muted">WORKSPACE / INTEGRATIONS</div>
+        <h1 className="mt-1 text-2xl font-bold">Integrations</h1>
+        <p className="mt-1 text-sm muted">Connect a supported database, warehouse or cloud storage resource.</p>
+      </header>
+
+      {loadError && <InlineError message={loadError} suggestion="Refresh the page or check the service and database connection." />}
+      {notice && <div role="status" className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>{notice}</div>}
+
+      <section className="surface space-y-4 p-4 md:p-5">
+        <div className="flex items-center gap-2">
+          <Database size={18} style={{ color: 'var(--teal)' }} />
+          <div><h2 className="font-semibold">Add an integration</h2><p className="text-xs muted">Choose a connector and enter its connection details. Fields change automatically for each connector.</p></div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={`btn ${direction === 'SOURCE' ? 'btn-primary' : ''}`} onClick={() => { setDirection('SOURCE'); setConnectorId('postgres'); setFormError(''); }}>Source</button>
+          <button type="button" className={`btn ${direction === 'DESTINATION' ? 'btn-primary' : ''}`} onClick={() => { setDirection('DESTINATION'); setConnectorId('postgres'); setFormError(''); }}>Destination</button>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="text-xs font-semibold">Service installation
+            <select className="field mt-1" value={installationId} onChange={event => setInstallationId(event.target.value)}>
+              <option value="">Select installation</option>
+              {installations.map(item => <option key={item.id} value={item.id}>{item.name}{item.workspaceId ? '' : ' · workspace ID missing'}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-semibold">Project
+            <select className="field mt-1" value={projectId} onChange={event => setProjectId(event.target.value)}>
+              <option value="">Select project</option>
+              {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-semibold">Connector
+            <select className="field mt-1" value={connectorId} onChange={event => { setConnectorId(event.target.value); setFormError(''); }}>
+              {['Database', 'Warehouse', 'Cloud storage'].map(category => (
+                <optgroup key={category} label={category}>
+                  {available.filter(item => item.category === category).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-semibold">Resource name
+            <input className="field mt-1" value={resourceName} onChange={event => setResourceName(event.target.value)} placeholder={direction === 'SOURCE' ? 'Production PostgreSQL' : 'Analytics BigQuery'} />
+          </label>
+        </div>
+
+        {selected && <div className="rounded-md p-3 text-xs muted" style={{ background: 'var(--bg)' }}>
+          <b className="text-sm" style={{ color: 'var(--fg)' }}>{selected.name} · {direction === 'SOURCE' ? 'Source' : 'Destination'}</b>
+          <p className="mt-1">{selected.note}</p>
+        </div>}
+
+        <div className="space-y-3">
+          <div><h3 className="text-sm font-semibold">Connection details</h3><p className="text-xs muted">Enter normal connection fields. ArcticShift builds the connector configuration for Airbyte automatically.</p></div>
+          {selectedConfig && <div className="grid gap-3 md:grid-cols-2">{Object.entries(configuration).map(([key, value]) => renderConfigField(key, value))}</div>}
+          <InlineError message={formError} suggestion={formSuggestion} />
+          <p className="text-xs muted">Passwords and tokens are masked. BigQuery service-account credentials can be pasted into the dedicated credential field. Connector validation is ultimately performed by the connected Airbyte installation.</p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3" style={{ borderColor: 'var(--line)' }}>
+          <div className="flex items-center gap-2 text-xs muted"><ShieldCheck size={15}/> Use TLS and least-privilege credentials.</div>
+          <button type="button" className="btn btn-primary" disabled={busy || loading} onClick={createConnector}>{busy ? 'Creating…' : `Create ${direction.toLowerCase()} connector`}</button>
+        </div>
+      </section>
+
+      <section className="surface">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div><h2 className="font-semibold">Configured integrations ({items.length})</h2><p className="mt-1 text-xs muted">Resources already registered in this workspace.</p></div>
+          <input aria-label="Filter integrations by name, connector, direction, project or status" className="field w-56" placeholder="Filter integrations" value={query} onChange={event => setQuery(event.target.value)}/>
+        </div>
+        <div className="table-wrap"><table><thead><tr><th>RESOURCE</th><th>TYPE</th><th>DIRECTION</th><th>PROJECT</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>
+          {items.filter(item => [item.name, item.connectorType, item.direction, item.project?.name, item.status].some(value => String(value ?? '').toLowerCase().includes(query.trim().toLowerCase()))).map(item => (
+            <tr key={item.id}><td className="font-semibold">{item.name}</td><td>{item.connectorType}</td><td>{item.direction}</td><td>{item.project?.name ?? '—'}</td><td><span className="badge">{item.status}</span></td><td><button type="button" className="btn" onClick={() => removeConnector(item.id)}><Trash2 size={13}/> Delete</button></td></tr>
+          ))}
+          {!items.filter(item => [item.name, item.connectorType, item.direction, item.project?.name, item.status].some(value => String(value ?? '').toLowerCase().includes(query.trim().toLowerCase()))).length && <tr><td colSpan={6} className="py-10 text-center muted">{loading ? 'Loading integrations…' : query.trim() ? 'No integrations match your search.' : 'No integrations yet. Add a source or destination above.'}</td></tr>}
+        </tbody></table></div>
+      </section>
+    </div>
+  );
 }

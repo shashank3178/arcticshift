@@ -1,8 +1,9 @@
 import { requireOrg, writers } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { engineFor } from '@/lib/airbyte/client';
+import { engineFor } from '@/lib/data-service/client';
 import { resourceSchema } from '@/lib/validation';
 import { NextResponse } from 'next/server';
+import { apiError } from '@/lib/errors/api-error';
 
 export async function GET() {
   const auth = await requireOrg();
@@ -24,12 +25,12 @@ export async function POST(request: Request) {
 
   const parsed = resourceSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid connector configuration.', issues: parsed.error.flatten() } }, { status: 400 });
+    return apiError('VALIDATION_ERROR', 'Invalid connector configuration.', 400, { issues: parsed.error.flatten(), suggestion: 'Review the field-level validation details and correct the highlighted values.' });
   }
 
   const values = parsed.data;
   if (!values.definitionId && !values.connectorType) {
-    return NextResponse.json({ error: { code: 'CONNECTOR_TYPE_REQUIRED', message: 'Provide a standard connector type or a custom connector definition ID.' } }, { status: 400 });
+    return apiError('CONNECTOR_TYPE_REQUIRED', 'Select a supported connector type.', 400, { suggestion: 'Choose a database, warehouse or cloud storage connector from the curated list.' });
   }
 
   const [project, installation] = await Promise.all([
@@ -37,10 +38,10 @@ export async function POST(request: Request) {
     db.engineInstallation.findFirst({ where: { id: values.installationId, organizationId: auth.org.id, enabled: true } }),
   ]);
   if (!project || !installation) {
-    return NextResponse.json({ error: { code: 'RESOURCE_NOT_FOUND', message: 'Project or Airbyte installation not found.' } }, { status: 404 });
+    return apiError('RESOURCE_NOT_FOUND', 'Project or service installation not found in this workspace.', 404);
   }
   if (!installation.workspaceId) {
-    return NextResponse.json({ error: { code: 'WORKSPACE_REQUIRED', message: 'Configure a workspace ID on this installation first.' } }, { status: 400 });
+    return apiError('WORKSPACE_REQUIRED', 'Configure an external workspace ID on this installation first.', 400, { suggestion: 'Open Connections, add the correct service workspace ID, then retry connector creation.' });
   }
 
   const direction = request.headers.get('x-arctic-direction') === 'DESTINATION' ? 'DESTINATION' : 'SOURCE';
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
       body: JSON.stringify(body),
     });
     const externalResourceId = String(external[direction === 'SOURCE' ? 'sourceId' : 'destinationId'] ?? '');
-    if (!externalResourceId) throw new Error('Airbyte did not return a connector ID.');
+    if (!externalResourceId) throw new Error('the connected service did not return a connector ID.');
 
     const integration = await db.integration.create({
       data: {
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
         connectorDefinitionId: values.definitionId,
         direction,
         externalResourceId,
-        // Creation means Airbyte accepted the resource, not that its database connection was tested.
+        // Creation means the connected service accepted the resource, not that its database connection was tested.
         status: 'UNKNOWN',
       },
     });
@@ -87,8 +88,6 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ integration }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({
-      error: { code: 'AIRBYTE_RESOURCE_CREATE_FAILED', message: error instanceof Error ? error.message : 'Airbyte connector creation failed.' },
-    }, { status: 502 });
+    return apiError('DATA_RESOURCE_CREATE_FAILED', 'The connected service could not create this connector.', 502, { suggestion: 'Verify the connector-specific JSON, credentials, network access and installation workspace. Check the request ID when reviewing server logs.' });
   }
 }
