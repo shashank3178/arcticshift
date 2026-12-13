@@ -9,7 +9,7 @@ type Metrics = { bytesSynced: string | number | null; rowsSynced: string | numbe
 type Sample = { at: number; bytes: bigint | null; rows: bigint | null };
 type ApiSample = { at: string; bytes: string | number | null; rows: string | number | null };
 type ExecutionHistory = { attempts?: Array<{ attemptNumber: number; status: string; startedAt: string | null; finishedAt: string | null; bytesSynced: string | null; rowsSynced: string | null; errorSummary: string | null }>; streamMetrics?: Array<{ attemptNumber: number | null; streamName: string; namespace: string | null; metricKey: string; numericValue: string | null; unit: string | null; observedAt: string }> };
-type Payload = { job?: any; metrics?: Metrics; origin?: string; warning?: string; sampledAt?: string | null; samples?: ApiSample[]; metricQuality?: Record<string, string> };
+type Payload = { job?: any; metrics?: Metrics; origin?: string; warning?: string; sampledAt?: string | null; samples?: ApiSample[]; metricQuality?: Record<string, string>; streams?: Array<{ name: string; namespace: string | null; syncMode: string | null }> };
 
 function counter(value: string | number | null | undefined): bigint | null {
   if (value == null) return null;
@@ -195,9 +195,25 @@ export default function JobMonitorPage() {
           {attempt.errorSummary && <p className="text-xs mt-2 text-red-500">{attempt.errorSummary}</p>}
         </div>) : <p className="text-sm muted">Attempt-level details are not reported by the connected provider response yet.</p>}
       </div>
-      <div className="surface p-5 space-y-3">
-        <div><h2 className="font-semibold">Table / stream progress</h2><p className="text-xs muted mt-1">Airbyte stream counters when the provider returns them. Pending/running labels are indicative until per-stream stats are available.</p></div>
-        {executionHistory.streamMetrics?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Stream</th><th className="py-2">Metric</th><th className="py-2 text-right">Value</th></tr></thead><tbody>{executionHistory.streamMetrics.map((item, index) => <tr key={item.attemptNumber + ':' + item.streamName + ':' + item.metricKey + ':' + item.observedAt + ':' + index} className="border-t" style={{ borderColor: 'var(--line)' }}><td className="py-2"><div className="font-medium">{item.streamName}</div><div className="muted">{item.namespace ?? 'Default namespace'} · attempt {item.attemptNumber ?? '—'}</div></td><td className="py-2">{item.metricKey.replaceAll('_', ' ')}</td><td className="py-2 text-right tabular-nums">{formatNumber(item.numericValue)} {item.unit ?? ''}</td></tr>)}</tbody></table></div> : <p className="text-sm muted">Airbyte has not returned per-stream counters for this job yet. The job is being polled every 5 seconds; per-table row counts will appear as soon as the provider exposes attempt streamStats. Job totals are not copied into individual tables.</p>}
+      <div className="surface p-5 space-y-3 lg:col-span-2">
+        <div><h2 className="font-semibold">Table-level migration progress</h2><p className="text-xs muted mt-1">Rows fetched and committed are Airbyte attempt streamStats counters. Missing counters remain unavailable; job-wide totals are never copied into individual tables.</p></div>
+        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">State</th><th className="py-2 text-right">Rows fetched</th><th className="py-2 text-right">Rows committed</th><th className="py-2 text-right">Bytes committed</th></tr></thead><tbody>{payload.streams.map(stream => {
+          const samples = executionHistory.streamMetrics ?? [];
+          const matching = samples.filter(item => item.streamName === stream.name && (item.namespace ?? '') === (stream.namespace ?? ''));
+          const latest = (key: string) => matching.filter(item => item.metricKey === key).sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0]?.numericValue ?? null;
+          const fetched = latest('records_emitted'), committed = latest('records_committed'), bytes = latest('bytes_committed');
+          const hasActivity = fetched != null || committed != null || bytes != null;
+          const state = status === 'SUCCEEDED' ? 'Completed' : status === 'FAILED' || status === 'INCOMPLETE' ? 'Failed' : status === 'CANCELLED' ? 'Cancelled' : hasActivity ? 'In progress' : 'Waiting for Airbyte stats';
+          return <tr key={stream.name + ':' + (stream.namespace ?? '')} className="border-t" style={{ borderColor: 'var(--line)' }}>
+            <td className="py-2"><div className="font-medium">{stream.name}</div><div className="muted">{stream.namespace ?? 'Default namespace'}</div></td>
+            <td className="py-2 capitalize">{(stream.syncMode ?? '—').replaceAll('_', ' ')}</td>
+            <td className="py-2"><span className="badge">{state}</span></td>
+            <td className="py-2 text-right tabular-nums">{formatNumber(fetched)}</td>
+            <td className="py-2 text-right tabular-nums">{formatNumber(committed)}</td>
+            <td className="py-2 text-right tabular-nums">{formatBytes(bytes)}</td>
+          </tr>;
+        })}</tbody></table></div> : <p className="text-sm muted">No configured stream catalog was saved with this pipeline. Rediscover and save the pipeline to enable table-level progress tracking.</p>}
+        {!executionHistory.streamMetrics?.length && <p className="text-xs muted">The configured tables are listed, but this Airbyte installation has not returned per-stream attempt counters yet. Their state is waiting for provider stats, not zero rows.</p>}
       </div>
     </section>
   </main>;
