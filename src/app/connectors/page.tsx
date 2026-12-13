@@ -35,7 +35,7 @@ function ConnectorLogo({ logo, name, color, size = 'md' }: { logo: string; name:
 
 const flowSources = [
   { name: 'PostgreSQL', logo: 'postgresql', color: '#4169e1' },
-  { name: 'MySQL', logo: 'mysql', color: '#4479a1' },
+  { name: 'MySQL Server', logo: 'mysql', color: '#4479a1' },
   { name: 'SQL Server', logo: 'microsoftsqlserver', color: '#cc2927' },
   { name: 'Oracle', logo: 'oracle', color: '#f80000' },
   { name: 'MongoDB', logo: 'mongodb', color: '#47a248' },
