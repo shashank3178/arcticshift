@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowLeftRight, ArrowUpRight, Boxes, FolderKanban, LayoutDashboard, PlugZap, Settings, Menu, X, ChevronRight, Plus, PanelLeftClose, PanelLeftOpen, BookOpen, BellRing } from 'lucide-react';
+import { Activity, ArrowLeftRight, ArrowUpRight, Boxes, FolderKanban, LayoutDashboard, PlugZap, Settings, Menu, X, ChevronRight, Plus, BookOpen, BellRing } from 'lucide-react';
 
 const nav = [
   ['Overview', '/dashboard', LayoutDashboard], ['Projects', '/projects', FolderKanban],
@@ -13,7 +13,7 @@ const nav = [
 type Workspace = { id: string; name: string; slug: string; members?: Array<{ role: string }> };
 export function Shell({ children, user }: { children: React.ReactNode; user: { name?: string | null; email?: string | null } }) {
   const path = usePathname(), router = useRouter();
-  const [open, setOpen] = useState(false), [sidebarCollapsed, setSidebarCollapsed] = useState(false), [workspaces, setWorkspaces] = useState<Workspace[]>([]), [active, setActive] = useState(''), [switching, setSwitching] = useState(false), [workspaceQuery, setWorkspaceQuery] = useState(''), [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false), [workspaces, setWorkspaces] = useState<Workspace[]>([]), [active, setActive] = useState(''), [switching, setSwitching] = useState(false), [workspaceQuery, setWorkspaceQuery] = useState(''), [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const activeWorkspace = workspaces.find(w => w.id === active);
   const filteredWorkspaces = useMemo(() => workspaces.filter(w => w.name.toLowerCase().includes(workspaceQuery.trim().toLowerCase())), [workspaces, workspaceQuery]);
   useEffect(() => { fetch('/api/organizations', { cache: 'no-store' }).then(r => r.json()).then(j => { setWorkspaces(j.organizations ?? []); setActive(j.activeOrganizationId ?? ''); const current = (j.organizations ?? []).find((w: Workspace) => w.id === j.activeOrganizationId); setWorkspaceQuery(current?.name ?? ''); }).catch(() => {}); }, []);
@@ -28,33 +28,30 @@ export function Shell({ children, user }: { children: React.ReactNode; user: { n
     catch (e) { window.alert(e instanceof Error ? e.message : 'Could not create workspace.'); }
   }
   return <div className="min-h-screen min-w-0">
-    <aside className={'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r p-4 transition-[width,padding,transform] duration-300 ease-in-out lg:translate-x-0 ' + (sidebarCollapsed ? 'lg:w-16 lg:p-2 ' : 'lg:w-64 lg:p-4 ') + (open ? 'translate-x-0' : '-translate-x-full')} style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}>
-      <div className={'flex h-12 shrink-0 items-center ' + (sidebarCollapsed ? 'justify-center' : 'justify-between px-2')}>
+    <aside className={'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r p-4 transition-transform duration-300 ease-in-out lg:translate-x-0 ' + (open ? 'translate-x-0' : '-translate-x-full')} style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}>
+      <div className="flex h-12 shrink-0 items-center justify-between px-2">
         <Link href="/dashboard" aria-label="ArcticShift dashboard" className="flex min-w-0 items-center justify-center overflow-hidden">
-          <Image className={sidebarCollapsed ? 'hidden' : 'block'} src="/arcticshift-horizontal-color.svg" alt="ArcticShift" width={158} height={48} priority />
+          <Image className="block" src="/arcticshift-horizontal-color.svg" alt="ArcticShift" width={158} height={48} priority />
         </Link>
-        <button className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[var(--bg)] lg:flex" onClick={() => setSidebarCollapsed(value => !value)} aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-          {sidebarCollapsed ? <PanelLeftOpen size={17}/> : <PanelLeftClose size={17}/>}
-        </button>
         <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close navigation"><X size={18} /></button>
       </div>
-      <div className={'mt-7 mb-2 overflow-hidden whitespace-nowrap px-2 text-[10px] font-bold tracking-widest muted transition-[opacity,max-height,margin] duration-200 ' + (sidebarCollapsed ? 'max-h-0 opacity-0 lg:mb-1 lg:mt-3' : 'max-h-6 opacity-100')}>WORKSPACE</div>
+      <div className="mt-7 mb-2 overflow-hidden whitespace-nowrap px-2 text-[10px] font-bold tracking-widest muted">WORKSPACE</div>
       <nav className="space-y-1">
         {nav.map(([title, href, Icon]) => {
           const activePage = path === href || path.startsWith(href + '/');
-          return <Link key={href} href={href} title={sidebarCollapsed ? title : undefined} onClick={() => setOpen(false)} className={'sidebar-link overflow-hidden transition-[padding,gap,background-color,color] duration-300 ease-in-out ' + (sidebarCollapsed ? 'lg:justify-center lg:gap-0 lg:px-0 ' : '') + (activePage ? 'active' : '')}>
+          return <Link key={href} href={href} onClick={() => setOpen(false)} className={'sidebar-link overflow-hidden transition-colors ' + (activePage ? 'active' : '')}>
             <Icon size={17} className="shrink-0"/>
-            <span className={'min-w-0 flex-1 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ' + (sidebarCollapsed ? 'lg:max-w-0 lg:opacity-0' : 'max-w-40 opacity-100')}>{title}</span>
-            {activePage && <ChevronRight size={14} className={'shrink-0 transition-opacity duration-200 ' + (sidebarCollapsed ? 'lg:hidden' : '')}/>}
+            <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{title}</span>
+            {activePage && <ChevronRight size={14} className="shrink-0"/>}
           </Link>;
         })}
       </nav>
-      <Link href="/docs" target="_blank" rel="noopener noreferrer" title={sidebarCollapsed ? 'Documentation' : undefined} className={'sidebar-link mt-2 overflow-hidden transition-[padding,gap] duration-300 ease-in-out ' + (sidebarCollapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : '')}>
-        <BookOpen size={17} className="shrink-0"/><span className={'min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ' + (sidebarCollapsed ? 'lg:max-w-0 lg:opacity-0' : 'max-w-40 opacity-100')}>Documentation</span><ArrowUpRight size={14} className={'shrink-0 ' + (sidebarCollapsed ? 'lg:hidden' : '')}/>
+      <Link href="/docs" target="_blank" rel="noopener noreferrer" className="sidebar-link mt-2 overflow-hidden">
+        <BookOpen size={17} className="shrink-0"/><span className="min-w-0 overflow-hidden whitespace-nowrap">Documentation</span><ArrowUpRight size={14} className="shrink-0"/>
       </Link>
     </aside>
-    <div className={'min-w-0 pt-14 transition-[padding] duration-300 ease-in-out ' + (sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-64')}>
-      <header className={'fixed inset-x-0 top-0 z-50 flex h-14 min-h-14 flex-nowrap items-center gap-3 border-b px-3 transition-[left] duration-300 ease-in-out md:px-6 ' + (sidebarCollapsed ? 'lg:left-16' : 'lg:left-64')}  style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}>
+    <div className="min-w-0 pt-14 lg:pl-64">
+      <header className="fixed inset-x-0 top-0 z-50 flex h-14 min-h-14 flex-nowrap items-center gap-3 border-b px-3 transition-[left] duration-300 ease-in-out md:px-6 lg:left-64"  style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}>
         <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation"><Menu size={20}/></button>
         <div className="ml-auto flex min-w-0 flex-nowrap items-center justify-end gap-2">
           <div className="relative w-[min(44vw,240px)] shrink-0">
