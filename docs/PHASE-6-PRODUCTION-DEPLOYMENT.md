@@ -69,7 +69,7 @@ Run **Actions → Deploy production**, type `DEPLOY`, and approve the environmen
 
 ## Scheduled workers
 
-The Compose scheduler calls `POST /api/internal/observability/worker` once per minute with `Authorization: Bearer $CRON_SECRET`. It prevents overlapping local requests and logs response summaries. Keep exactly one scheduler replica per deployment unless a distributed lock is added. Vercel deployments may use the existing `vercel.json` cron instead; do not run both schedulers against the same production deployment without a deliberate duplicate-worker review.
+The Compose scheduler calls `POST /api/internal/observability/worker` once per minute with `Authorization: Bearer $CRON_SECRET`. It prevents overlapping local requests and logs response summaries. Keep exactly one scheduler replica per deployment unless a distributed lock is added. Vercel deployments may use the existing `vercel.json` cron instead; its current once-per-minute schedule requires a Vercel plan that supports per-minute cron execution. Vercel Hobby is limited to daily cron execution, so use an external scheduler for the worker on Hobby. Do not run both schedulers against the same production deployment without a deliberate duplicate-worker review.
 
 ## Monitoring and alerting
 
