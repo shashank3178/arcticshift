@@ -106,14 +106,14 @@ Open http://localhost:3000, sign in, create a workspace and follow the in-app do
 6. Configure connector credentials and create both resources.
 7. Create a pipeline, discover streams, select objects and configure sync modes.
 8. Create the pipeline and start its first run.
-9. Monitor job status, rows synced, bytes transferred, elapsed time and sampled throughput.
+9. Monitor provider-reported job status, records, bytes, elapsed time and per-table counters when the provider exposes them.
 10. Verify destination tables, schemas and row counts independently in the destination system.
 
 A hosted worker cannot connect to a database listening only on localhost on a developer's computer. Use a network-reachable database, a supported private network connection, or run the data-movement service inside the database network.
 
 ## Metrics and progress
 
-The connected job API can report cumulative bytes transferred, rows synced, status, start time and duration. ArcticShift persists latest totals and timestamped samples in PostgreSQL so monitor charts survive browser refreshes. Throughput is calculated from successive cumulative samples and their actual elapsed timestamps.
+The connected job API can report aggregate bytes, rows, status, start time and duration. Airbyte notifications can provide extracted and committed totals when webhook delivery is configured. ArcticShift persists provider observations in PostgreSQL so the job history survives browser refreshes. The monitor does not display derived throughput or ETA. Per-table counters are displayed only when the provider returns stream-level statistics.
 
 A reliable total expected row count is not generally available from a job status response. Therefore an exact percentage is not shown while a sync is running; the progress indicator is indeterminate until the job succeeds. Bytes transferred are a job metric, not necessarily the physical size of the entire source database. Exact database/object sizes require connector-specific metadata access or database-specific queries and privileges; no generic estimate is invented.
 
@@ -145,7 +145,8 @@ ArcticShift ships a standalone Next.js container and a separate one-shot Prisma 
 
 ### Required runtime secrets
 
-- `DATABASE_URL`: production PostgreSQL connection string (use TLS and a least-privilege application role).
+- `DATABASE_URL`: production PostgreSQL runtime connection string (use TLS, a pooled endpoint where available, and a least-privilege application role).
+- `DIRECT_URL`: direct, non-pooled PostgreSQL connection string used by Prisma CLI migrations.
 - `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET`: production Auth0 application settings.
 - `APP_BASE_URL`: public HTTPS origin of this deployment.
 - `APP_ENCRYPTION_KEY`: stable 32-byte hex key. Back it up in the deployment secret manager; losing it makes stored connector credentials unrecoverable.
@@ -195,6 +196,7 @@ A green GitHub Actions build validates the code and disposable PostgreSQL migrat
 - Application REST API: docs/API.md
 - Integration API notes: docs/ENGINE-API.md
 - Reliability audit: docs/API-RELIABILITY-AUDIT.md
+- Vercel deployment: docs/VERCEL-DEPLOYMENT.md
 - Table-level observability and estimation plan: docs/TABLE-LEVEL-OBSERVABILITY.md
 - Phase 3 submission reliability: docs/PHASE-3-SUBMISSION-RELIABILITY.md
 - Phase 4 alerts and migration intelligence: docs/PHASE-4-ALERTS-INTELLIGENCE.md
@@ -227,7 +229,7 @@ GitHub Actions runs dependency installation, type checking, Prisma migration val
 - [Architecture diagrams and data model](docs/ARCHITECTURE-DIAGRAM.md)
 - [University presentation outline](docs/PROJECT-PRESENTATION.md)
 
-The curated connector catalogue focuses on SQL databases (PostgreSQL, MySQL, SQL Server and Oracle), BigQuery, Google Cloud Storage and Databricks. Databricks Free Edition is intended for learning and non-commercial experimentation and has usage limits; confirm that the selected connector's authentication and network requirements are supported before using it. The JSON examples are starter templates; always validate against the installed connector's published specification and version. Connector creation is not equivalent to a successful database login test.
+The curated connector catalogue focuses on PostgreSQL, MySQL, SQL Server, Oracle, BigQuery and Databricks. Google Cloud Storage is not currently included. Databricks Free Edition is intended for learning and non-commercial experimentation and has usage limits; confirm that the selected connector's authentication and network requirements are supported before using it. The JSON examples are starter templates; always validate against the installed connector's published specification and version. Connector creation is not equivalent to a successful database login test.
 
 
 ## Operational implementation notes
