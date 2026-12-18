@@ -186,7 +186,7 @@ export default function JobMonitorPage() {
           const reading = advanced('records_emitted') || advanced('bytes_emitted');
           const writing = advanced('records_committed') || advanced('bytes_committed');
           const hasStats = matching.length > 0;
-          const activity = writing ? 'Writing' : reading ? 'Reading' : hasStats ? 'Waiting for next update' : 'Table telemetry unavailable';
+          const activity = writing ? 'Writing to destination' : reading ? 'Fetching from source' : hasStats ? 'Waiting for next update' : 'Table telemetry unavailable';
           const state = status === 'SUCCEEDED' ? 'Completed' : status === 'FAILED' || status === 'INCOMPLETE' ? 'Job failed' : status === 'CANCELLED' ? 'Stopped' : status === 'PENDING' || status === 'QUEUED' ? 'Pending' : activity;
           const lastUpdate = matching.reduce<string | null>((latestAt, item) => !latestAt || item.observedAt > latestAt ? item.observedAt : latestAt, null);
           const ringState = status === 'SUCCEEDED' ? 'complete' : status === 'FAILED' || status === 'INCOMPLETE' || status === 'CANCELLED' ? 'stopped' : reading || writing ? 'active' : 'idle';
