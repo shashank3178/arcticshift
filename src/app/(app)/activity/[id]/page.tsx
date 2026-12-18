@@ -167,8 +167,8 @@ export default function JobMonitorPage() {
         </div>)}
       </div> : null}
       <div className="surface p-5 space-y-3 lg:col-span-2">
-        <div><h2 className="font-semibold">Table-level migration activity</h2><p className="text-xs muted mt-1">Per-table rows fetched, rows committed and bytes committed are refreshed every 3 seconds when the provider exposes stream-level statistics. Missing values remain explicitly unavailable; job-wide totals are not copied into individual tables. Reading and writing are shown only when successive counters increase. Airbyte Cloud's public job API does not guarantee per-table counters; ArcticShift does not use the deprecated Configuration API or copy job totals into individual tables.</p></div>
-        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">Progress</th><th className="py-2">Activity</th><th className="py-2 text-right">Rows fetched</th><th className="py-2 text-right">Rows committed</th><th className="py-2 text-right">Bytes read</th><th className="py-2 text-right">Bytes committed</th><th className="py-2">Last update</th></tr></thead><tbody>{payload.streams.map(stream => {
+        <div><h2 className="font-semibold">Table-level migration activity</h2><p className="text-xs muted mt-1">Per-table rows fetched, rows committed, bytes committed and Airbyte stream estimates are persisted from provider observations. The page polls every 3 seconds; telemetry age below reflects when the provider observation was emitted, not the polling interval. Missing values remain explicitly unavailable; job-wide totals are not copied into individual tables. Reading and writing are shown only when successive counters increase. Airbyte Cloud's public job API does not guarantee per-table counters; ArcticShift does not use the deprecated Configuration API or copy job totals into individual tables.</p></div>
+        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2 text-right">Estimated rows</th><th className="py-2">Progress</th><th className="py-2">Activity</th><th className="py-2 text-right">Rows fetched</th><th className="py-2 text-right">Rows committed</th><th className="py-2 text-right">Bytes read</th><th className="py-2 text-right">Bytes committed</th><th className="py-2">Last update</th></tr></thead><tbody>{payload.streams.map(stream => {
           const samples = executionHistory.streamMetrics ?? [];
           const matching = samples.filter(item => item.streamName === stream.name && (item.namespace ?? '') === (stream.namespace ?? ''));
           const ordered = (key: string) => matching.filter(item => item.metricKey === key).sort((a, b) => a.observedAt.localeCompare(b.observedAt));
@@ -182,6 +182,10 @@ export default function JobMonitorPage() {
             catch { return false; }
           };
           const fetched = latest('records_emitted'), committed = latest('records_committed');
+          const estimatedRows = latest('estimated_rows');
+          const progressPercent = estimatedRows != null && fetched != null && Number(estimatedRows) > 0
+            ? Math.min(100, Math.round((Number(fetched) / Number(estimatedRows)) * 100))
+            : null;
           const bytesRead = latest('bytes_emitted'), bytesWritten = latest('bytes_committed');
           const reading = advanced('records_emitted') || advanced('bytes_emitted');
           const writing = advanced('records_committed') || advanced('bytes_committed');
@@ -193,13 +197,14 @@ export default function JobMonitorPage() {
           return <tr key={stream.name + ':' + (stream.namespace ?? '')} className="border-t" style={{ borderColor: 'var(--line)' }}>
             <td className="py-2"><div className="font-medium">{stream.name}</div><div className="muted">{stream.namespace ?? 'Default namespace'}</div></td>
             <td className="py-2 capitalize">{(stream.syncMode ?? '—').replaceAll('_', ' ')}</td>
-            <td className="py-2"><StatusRing state={ringState} label={state} size={34}/></td>
+            <td className="py-2 text-right tabular-nums">{formatNumber(estimatedRows)}</td>
+            <td className="py-2"><div className="flex items-center gap-2"><StatusRing state={ringState} label={state} size={34}/><span className="tabular-nums">{progressPercent == null ? '—' : progressPercent + '%'}</span></div></td>
             <td className="py-2"><div className={"inline-flex items-center gap-1 " + (reading || writing ? 'text-emerald-600 font-semibold' : 'muted')}>{(reading || writing) && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"/>}{activity}</div><div className="muted mt-1">{state}</div></td>
             <td className="py-2 text-right tabular-nums">{formatNumber(fetched)}</td>
             <td className="py-2 text-right tabular-nums">{formatNumber(committed)}</td>
             <td className="py-2 text-right tabular-nums">{formatBytes(bytesRead)}</td>
             <td className="py-2 text-right tabular-nums">{formatBytes(bytesWritten)}</td>
-            <td className="py-2 muted">{lastUpdate ? new Date(lastUpdate).toLocaleTimeString() : 'Not reported'}</td>
+            <td className="py-2 muted">{lastUpdate ? <><div>{new Date(lastUpdate).toLocaleTimeString()}</div><div className="text-[10px]">{Math.max(0, Math.floor((Date.now() - new Date(lastUpdate).getTime()) / 1000))}s telemetry age</div></> : 'Not reported'}</td>
           </tr>;
         })}</tbody></table></div> : <p className="text-sm muted">No configured stream catalog was saved with this pipeline. Rediscover and save the pipeline to display its selected tables.</p>}
         {!executionHistory.streamMetrics?.length && <p className="text-xs muted">The selected tables are listed, but this provider has not returned per-table counters. Their progress is unavailable—not zero—and no job-level totals are copied into them.</p>}
