@@ -42,7 +42,7 @@ function StatusRing({ state, label, size = 40 }: { state: 'active' | 'complete' 
   const circumference = 100.53;
   const offset = state === 'complete' ? 0 : state === 'active' ? 68 : circumference;
   const stroke = state === 'complete' ? '#16a34a' : state === 'stopped' ? '#dc2626' : state === 'active' ? 'var(--accent)' : 'var(--line)';
-  return <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label={label} className={state === 'active' ? 'animate-spin shrink-0' : 'shrink-0'}>
+  return <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label={label} className={state === 'active' ? 'motion-safe:animate-spin shrink-0' : 'shrink-0'}>
     <circle cx="20" cy="20" r="16" fill="none" stroke="var(--line)" strokeWidth="4"/>
     <circle cx="20" cy="20" r="16" fill="none" stroke={stroke} strokeWidth="4" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} transform="rotate(-90 20 20)"/>
   </svg>;
@@ -127,7 +127,7 @@ export default function JobMonitorPage() {
         <StatusRing state={status === 'SUCCEEDED' ? 'complete' : terminal ? 'stopped' : 'active'} label={statusLabel} size={52}/>
       </div>
       <div className="flex flex-wrap justify-between gap-2 text-xs muted"><span>{status === 'SUCCEEDED' ? 'Provider confirmed successful completion.' : terminal ? 'Provider reported that this job stopped.' : 'Migration is running. The indicator reflects job activity, not a calculated percentage.'}</span><span>{formatDuration(duration)} elapsed</span></div>
-      {!terminal && <div className="h-2 overflow-hidden rounded-full" style={{ background: 'var(--bg)' }} role="progressbar" aria-label="Migration is running; completion percentage is not available"><div className="h-full w-1/3 rounded-full animate-pulse" style={{ background: 'var(--accent)' }}/></div>}
+      {!terminal && <div className="h-2 overflow-hidden rounded-full" style={{ background: 'var(--bg)' }} role="progressbar" aria-label="Migration is running; completion percentage is not available"><div className="migration-progress-indicator h-full w-1/3 rounded-full" style={{ background: 'var(--accent)' }}/></div>}
     </section>
 
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
