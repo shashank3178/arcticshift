@@ -196,17 +196,28 @@ export default function JobMonitorPage() {
         </div>) : <p className="text-sm muted">Attempt-level details are not reported by the connected provider response yet.</p>}
       </div>
       <div className="surface p-5 space-y-3 lg:col-span-2">
-        <div><h2 className="font-semibold">Table-level migration progress</h2><p className="text-xs muted mt-1">Rows fetched and committed are Airbyte attempt streamStats counters. Missing counters remain unavailable; job-wide totals are never copied into individual tables.</p></div>
-        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">State</th><th className="py-2 text-right">Rows fetched</th><th className="py-2 text-right">Rows committed</th><th className="py-2 text-right">Bytes committed</th></tr></thead><tbody>{payload.streams.map(stream => {
+        <div><h2 className="font-semibold">Table-level migration progress</h2><p className="text-xs muted mt-1">Rows fetched and committed are provider attempt streamStats counters. Reading / writing labels are inferred only when successive per-stream counters increase. Missing counters remain unavailable; job-wide totals are never copied into individual tables.</p></div>
+        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">State</th><th className="py-2">Current activity</th><th className="py-2 text-right">Rows fetched</th><th className="py-2 text-right">Rows committed</th><th className="py-2 text-right">Bytes committed</th></tr></thead><tbody>{payload.streams.map(stream => {
           const samples = executionHistory.streamMetrics ?? [];
           const matching = samples.filter(item => item.streamName === stream.name && (item.namespace ?? '') === (stream.namespace ?? ''));
-          const latest = (key: string) => matching.filter(item => item.metricKey === key).sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0]?.numericValue ?? null;
+          const ordered = (key: string) => matching.filter(item => item.metricKey === key).sort((a, b) => a.observedAt.localeCompare(b.observedAt));
+          const latest = (key: string) => ordered(key)[ordered(key).length - 1]?.numericValue ?? null;
+          const advanced = (key: string) => {
+            const values = ordered(key);
+            if (values.length < 2) return false;
+            try { return BigInt(values[values.length - 1].numericValue ?? '0') > BigInt(values[values.length - 2].numericValue ?? '0'); }
+            catch { return false; }
+          };
           const fetched = latest('records_emitted'), committed = latest('records_committed'), bytes = latest('bytes_committed');
-          const state = status === 'SUCCEEDED' ? 'Completed' : status === 'FAILED' || status === 'INCOMPLETE' ? 'Failed' : status === 'CANCELLED' ? 'Cancelled' : status === 'PENDING' || status === 'QUEUED' ? 'Pending' : committed != null ? 'Migrating' : fetched != null ? 'Fetched · awaiting commit' : 'Awaiting Airbyte stats';
+          const reading = advanced('records_emitted');
+          const writing = advanced('records_committed');
+          const activity = writing ? 'Writing' : reading ? 'Reading' : committed != null && fetched != null ? 'Read / write observed' : committed != null ? 'Write observed' : fetched != null ? 'Read observed' : 'Awaiting provider stats';
+          const state = status === 'SUCCEEDED' ? 'Completed' : status === 'FAILED' || status === 'INCOMPLETE' ? 'Failed' : status === 'CANCELLED' ? 'Cancelled' : status === 'PENDING' || status === 'QUEUED' ? 'Pending' : activity;
           return <tr key={stream.name + ':' + (stream.namespace ?? '')} className="border-t" style={{ borderColor: 'var(--line)' }}>
             <td className="py-2"><div className="font-medium">{stream.name}</div><div className="muted">{stream.namespace ?? 'Default namespace'}</div></td>
             <td className="py-2 capitalize">{(stream.syncMode ?? '—').replaceAll('_', ' ')}</td>
             <td className="py-2"><span className="badge">{state}</span></td>
+            <td className="py-2"><span className={"inline-flex items-center gap-1 " + (reading || writing ? 'text-emerald-600 font-semibold' : 'muted')}>{(reading || writing) && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"/>}{activity}</span></td>
             <td className="py-2 text-right tabular-nums">{formatNumber(fetched)}</td>
             <td className="py-2 text-right tabular-nums">{formatNumber(committed)}</td>
             <td className="py-2 text-right tabular-nums">{formatBytes(bytes)}</td>
