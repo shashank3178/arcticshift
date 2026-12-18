@@ -72,10 +72,11 @@ Airbyte connection credentials are stored per installation in the ArcticShift da
 
 ## 7. Scheduled worker and Vercel plan limits
 
-The repository's vercel.json currently schedules /api/internal/observability/worker every minute. This endpoint requires CRON_SECRET and runs event processing, job reconciliation, alert evaluation and retention.
+The repository's vercel.json currently uses Vercel's legacy Cron configuration to schedule /api/internal/observability/worker every minute. Existing legacy jobs continue to work, although Vercel recommends its newer Schedules feature for new scheduled work. This endpoint requires CRON_SECRET and runs event processing, job reconciliation, alert evaluation and retention.
 
 - Vercel plans that support per-minute Cron Jobs can use the checked-in schedule.
 - Vercel Hobby supports Cron Jobs only once per day. The current every-minute schedule is not suitable for Hobby. For Hobby, remove/disable the Vercel cron entry and use an external scheduler (or a separate always-on worker) to send an authenticated request to the worker endpoint at the cadence you need.
+- For an external scheduler, send GET or POST to https://your-project.vercel.app/api/internal/observability/worker with the header Authorization: Bearer YOUR_CRON_SECRET. Store the secret in the scheduler's secret manager, not in a URL.
 - Do not run Vercel Cron and an external scheduler against the same deployment simultaneously unless duplicate-worker execution is deliberately coordinated.
 - The worker route has a 60-second function duration setting. Keep its workload bounded and monitor function timeouts and database connection usage.
 
