@@ -197,7 +197,7 @@ export default function JobMonitorPage() {
       </div>
       <div className="surface p-5 space-y-3 lg:col-span-2">
         <div><h2 className="font-semibold">Table-level migration progress</h2><p className="text-xs muted mt-1">Rows fetched and committed are provider attempt streamStats counters. Reading / writing labels are inferred only when successive per-stream counters increase. Missing counters remain unavailable; job-wide totals are never copied into individual tables.</p></div>
-        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">State</th><th className="py-2">Current activity</th><th className="py-2 text-right">Rows fetched</th><th className="py-2 text-right">Rows committed</th><th className="py-2 text-right">Bytes committed</th></tr></thead><tbody>{payload.streams.map(stream => {
+        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">State</th><th className="py-2">Latest activity signal</th><th className="py-2 text-right">Rows fetched</th><th className="py-2 text-right">Rows committed</th><th className="py-2 text-right">Bytes committed</th></tr></thead><tbody>{payload.streams.map(stream => {
           const samples = executionHistory.streamMetrics ?? [];
           const matching = samples.filter(item => item.streamName === stream.name && (item.namespace ?? '') === (stream.namespace ?? ''));
           const ordered = (key: string) => matching.filter(item => item.metricKey === key).sort((a, b) => a.observedAt.localeCompare(b.observedAt));
@@ -205,13 +205,15 @@ export default function JobMonitorPage() {
           const advanced = (key: string) => {
             const values = ordered(key);
             if (values.length < 2) return false;
-            try { return BigInt(values[values.length - 1].numericValue ?? '0') > BigInt(values[values.length - 2].numericValue ?? '0'); }
+            const latestObservation = values[values.length - 1];
+            if (Date.now() - new Date(latestObservation.observedAt).getTime() > 90_000) return false;
+            try { return BigInt(latestObservation.numericValue ?? '0') > BigInt(values[values.length - 2].numericValue ?? '0'); }
             catch { return false; }
           };
           const fetched = latest('records_emitted'), committed = latest('records_committed'), bytes = latest('bytes_committed');
           const reading = advanced('records_emitted');
           const writing = advanced('records_committed');
-          const activity = writing ? 'Writing' : reading ? 'Reading' : committed != null && fetched != null ? 'Read / write observed' : committed != null ? 'Write observed' : fetched != null ? 'Read observed' : 'Awaiting provider stats';
+          const activity = writing ? 'Writing' : reading ? 'Reading' : committed != null && fetched != null ? 'Read + write reported' : committed != null ? 'Write counter reported' : fetched != null ? 'Read counter reported' : 'Awaiting provider stats';
           const state = status === 'SUCCEEDED' ? 'Completed' : status === 'FAILED' || status === 'INCOMPLETE' ? 'Failed' : status === 'CANCELLED' ? 'Cancelled' : status === 'PENDING' || status === 'QUEUED' ? 'Pending' : activity;
           return <tr key={stream.name + ':' + (stream.namespace ?? '')} className="border-t" style={{ borderColor: 'var(--line)' }}>
             <td className="py-2"><div className="font-medium">{stream.name}</div><div className="muted">{stream.namespace ?? 'Default namespace'}</div></td>
