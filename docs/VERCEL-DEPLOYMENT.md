@@ -20,6 +20,8 @@ This guide deploys the Next.js application to Vercel while keeping PostgreSQL an
 
 Add these variables in Project → Settings → Environment Variables. Set Production values and use separate credentials/databases for Preview.
 
+If you connect Neon through the Vercel integration, it may expose the direct string as DATABASE_URL_UNPOOLED. This project's Prisma 6 schema expects that direct value under DIRECT_URL, so add DIRECT_URL with the same value (or rename the environment variable in Vercel).
+
 | Variable | Value |
 |---|---|
 | DATABASE_URL | PostgreSQL runtime connection string; for Neon, use the pooled (-pooler) connection string and require TLS |
