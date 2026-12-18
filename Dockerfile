@@ -2,6 +2,9 @@
 # Run with production environment variables injected by your deployment platform.
 FROM node:20-bookworm-slim AS dependencies
 WORKDIR /app
+# Prisma schema environment placeholders are needed by client generation during npm ci.
+ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
+ENV DIRECT_URL=postgresql://build:build@127.0.0.1:5432/build
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
