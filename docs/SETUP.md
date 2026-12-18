@@ -17,6 +17,7 @@ Create an application role and database:
 Set DATABASE_URL and DIRECT_URL in the root .env file. For local PostgreSQL, both can use the same direct connection string:
 
     DATABASE_URL="postgresql://arcticshift:use-a-strong-password@localhost:5432/arcticshift?schema=public"
+    DIRECT_URL="postgresql://arcticshift:use-a-strong-password@localhost:5432/arcticshift?schema=public"
 
 The application database stores metadata and job metrics. It is not the source or destination database.
 
