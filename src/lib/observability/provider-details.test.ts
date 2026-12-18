@@ -79,4 +79,29 @@ describe('provider execution detail normalization', () => {
     expect(tx.jobAttempt.upsert).not.toHaveBeenCalled();
     expect(tx.streamMetricObservation.create).not.toHaveBeenCalled();
   });
+
+  it('persists Airbyte STREAM estimate trace messages with provider timestamps', async () => {
+    const tx = {
+      jobAttempt: { findUnique: vi.fn(), upsert: vi.fn() },
+      streamMetricObservation: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({}),
+      },
+    };
+    const result = await persistProviderExecutionDetails(
+      tx as never,
+      { id: 'job-estimate', organizationId: 'org-1' },
+      { messages: [{ type: 'TRACE', trace: { type: 'ESTIMATE', emitted_at: 1797079200000, estimate: { type: 'STREAM', name: 'orders', namespace: 'public', row_estimate: 1250, byte_estimate: 8192 } } }] },
+      new Date('2026-12-12T10:01:01Z'),
+    );
+    expect(result).toEqual({ attempts: 0, streamMetrics: 2 });
+    expect(tx.streamMetricObservation.create).toHaveBeenCalledTimes(2);
+    expect(tx.streamMetricObservation.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        streamName: 'orders', namespace: 'public', metricKey: 'estimated_rows',
+        numericValue: '1250', sourceKind: 'AIRBYTE_TRACE', quality: 'ESTIMATE',
+        observedAt: new Date(1797079200000),
+      }),
+    }));
+  });
 });
