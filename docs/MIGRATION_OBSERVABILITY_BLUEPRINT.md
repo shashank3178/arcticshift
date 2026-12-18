@@ -181,7 +181,7 @@ A polling interval is not the same as metric freshness. The UI must show when th
 - Delivery ratio = committed / extracted only when extracted > 0 and both counters refer to compatible aggregation windows. It is a diagnostic ratio, not a universal progress percentage.
 - Job completion percentage must only be displayed if the provider exposes a trustworthy denominator (e.g. known expected records/streams) or the job itself exposes progress. Otherwise show “records committed so far” and current status.
 - Do not display a throughput rate or ETA in the current product. Revisit only if the provider exposes sufficiently frequent, timestamped counter samples.
-- ETA requires a stable denominator and a robust recent throughput window. Label it “estimated,” show the window, and suppress it when throughput is zero/unstable or the denominator is unknown.
+- Do not display an ETA in the current product because no stable total or supported time-series sample is available.
 - Do not sum cumulative counters across repeated snapshots. Use latest value per counter, or deltas between samples.
 - Keep attempts separate from jobs. Job-level totals can aggregate retries; attempt-level metrics explain why extracted and committed counts differ.
 - Distinguish zero from unknown, not-yet-reported, unsupported, and stale.
