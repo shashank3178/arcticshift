@@ -21,7 +21,6 @@ const types = [
   { value: 'NO_SUCCESS', label: 'No successful sync', help: 'Alert when a pipeline has no successful run within the time window.' },
   { value: 'LONG_RUNNING', label: 'Long-running migration', help: 'Alert when an active job exceeds the time window.' },
   { value: 'STALE_TELEMETRY', label: 'Stale telemetry', help: 'Alert when an active job has no recent provider observations.' },
-  { value: 'THROUGHPUT_REGRESSION', label: 'Throughput regression', help: 'Alert when observed byte throughput drops below its recent baseline.' },
 ];
 const severityClass = (value: string) => value === 'CRITICAL' ? 'text-rose-700 bg-rose-50' : value === 'WARNING' ? 'text-amber-800 bg-amber-50' : 'text-sky-700 bg-sky-50';
 
@@ -110,7 +109,7 @@ export default function AlertsPage() {
   const activeCount = (counts.OPEN ?? 0) + (counts.ACKNOWLEDGED ?? 0);
   return <div className="space-y-6 min-w-0">
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div><div className="text-xs muted font-semibold">WORKSPACE / OPERATIONS</div><h1 className="text-2xl font-bold mt-1">Alerts & intelligence</h1><p className="text-sm muted mt-1">Detect migration failures, missed delivery objectives and degrading execution before they become incidents.</p></div>
+      <div><div className="text-xs muted font-semibold">WORKSPACE / OPERATIONS</div><h1 className="text-2xl font-bold mt-1">Alerts & migration health</h1><p className="text-sm muted mt-1">Detect migration failures, missed delivery objectives and degrading execution before they become incidents.</p></div>
       <button className="btn" onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''}/> Refresh</button>
     </div>
     {error && <div className="surface p-3 text-sm text-rose-700" role="alert">{error}</div>}
@@ -128,7 +127,7 @@ export default function AlertsPage() {
         <label className="text-xs muted">Detection type<select className="field mt-1" value={type} onChange={e => setType(e.target.value)}>{types.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         <label className="text-xs muted">Severity<select className="field mt-1" value={severity} onChange={e => setSeverity(e.target.value)}><option value="INFO">Info</option><option value="WARNING">Warning</option><option value="CRITICAL">Critical</option></select></label>
         <label className="text-xs muted">Pipeline scope<select className="field mt-1" value={pipelineId} onChange={e => setPipelineId(e.target.value)}><option value="">All workspace pipelines</option>{pipelines.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        {(type === 'REPEATED_FAILURES' || type === 'THROUGHPUT_REGRESSION') && <label className="text-xs muted">{type === 'REPEATED_FAILURES' ? 'Failure count threshold' : 'Throughput drop (%)'}<input className="field mt-1" type="number" min={1} max={100} value={threshold} onChange={e => setThreshold(Number(e.target.value))}/></label>}
+        {type === 'REPEATED_FAILURES' && <label className="text-xs muted">Failure count threshold<input className="field mt-1" type="number" min={1} max={100} value={threshold} onChange={e => setThreshold(Number(e.target.value))}/></label>}
         <label className="text-xs muted">Time window (minutes)<input className="field mt-1" type="number" min={5} max={10080} value={windowMinutes} onChange={e => setWindowMinutes(Number(e.target.value))}/></label>
         <div className="md:col-span-2 xl:col-span-2 flex items-end"><button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Creating…' : 'Create rule'}</button></div>
       </form>
@@ -154,6 +153,6 @@ export default function AlertsPage() {
         {!rules.length && <tr><td colSpan={7} className="py-8 text-center muted">No alert rules configured yet.</td></tr>}
       </tbody></table></div>
     </section>
-    <p className="text-[11px] muted">Alerts are based on persisted provider observations and job states. Throughput regression requires enough valid consecutive byte samples; unsupported or missing metrics do not generate fabricated alerts.</p>
+    <p className="text-[11px] muted">Alerts are based on persisted provider job states and observations. Missing or unsupported metrics do not generate alerts.</p>
   </div>;
 }
