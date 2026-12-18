@@ -195,6 +195,7 @@ A green GitHub Actions build validates the code and disposable PostgreSQL migrat
 - Application REST API: docs/API.md
 - Integration API notes: docs/ENGINE-API.md
 - Reliability audit: docs/API-RELIABILITY-AUDIT.md
+- Table-level observability and estimation plan: docs/TABLE-LEVEL-OBSERVABILITY.md
 - Phase 3 submission reliability: docs/PHASE-3-SUBMISSION-RELIABILITY.md
 - Phase 4 alerts and migration intelligence: docs/PHASE-4-ALERTS-INTELLIGENCE.md
 - Verification status: docs/STATUS.md
@@ -226,7 +227,7 @@ GitHub Actions runs dependency installation, type checking, Prisma migration val
 - [Architecture diagrams and data model](docs/ARCHITECTURE-DIAGRAM.md)
 - [University presentation outline](docs/PROJECT-PRESENTATION.md)
 
-The initial curated connector catalogue includes PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, BigQuery, Snowflake, Redshift, Databricks, Amazon S3, Azure Blob Storage and Google Cloud Storage. The JSON examples are starter templates; always validate against the installed connector's published specification and version. Connector creation is not equivalent to a successful database login test.
+The curated connector catalogue focuses on SQL databases (PostgreSQL, MySQL, SQL Server and Oracle), BigQuery, Google Cloud Storage and Databricks. Databricks Free Edition is intended for learning and non-commercial experimentation and has usage limits; confirm that the selected connector's authentication and network requirements are supported before using it. The JSON examples are starter templates; always validate against the installed connector's published specification and version. Connector creation is not equivalent to a successful database login test.
 
 
 ## Operational implementation notes

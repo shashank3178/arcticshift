@@ -64,7 +64,7 @@ interface Card {
   lane: Lane;
   slot: number;
   slotCount: number;
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   mat: THREE.ShaderMaterial;
   stage: 0 | 1 | 2 | 3; // entry, orbit, infall, resting
   tile: number;
@@ -111,7 +111,7 @@ export class VortexEngine {
   private geo = new THREE.PlaneGeometry(1, 1);
   private quadGeo = new THREE.PlaneGeometry(2, 2); // clip-space full-screen quad for the hole pass
   private holeMat: THREE.ShaderMaterial;
-  private holeMesh: THREE.Mesh;
+  private holeMesh: THREE.Object3D;
   private textures: THREE.CanvasTexture[] = [];
   private canvases: HTMLCanvasElement[] = [];
   private lanes: Lane[] = [];

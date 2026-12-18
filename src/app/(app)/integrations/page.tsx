@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Boxes, Database, ShieldCheck, Trash2 } from 'lucide-react';
 import { connectorTemplates, getConnectorTemplate, type ConnectorDirection } from '@/lib/connectors/catalog';
 import { InlineError } from '@/components/inline-error';
@@ -32,6 +33,7 @@ export default function IntegrationsPage() {
   const [formError, setFormError] = useState('');
   const [formSuggestion, setFormSuggestion] = useState('');
   const [notice, setNotice] = useState('');
+  const [pipelineNextStep, setPipelineNextStep] = useState(false);
 
   const available = useMemo(() => connectorTemplates.filter(item => item.directions.includes(direction)), [direction]);
   const selected = connectorTemplates.find(item => item.id === connectorId && item.directions.includes(direction)) ?? available[0];
@@ -93,8 +95,14 @@ export default function IntegrationsPage() {
       setProjects(values[2].projects ?? []);
       setInstallationId(current => current || installationRows.find((item: Installation) => item.workspaceId)?.id || '');
       const requestedProject = new URLSearchParams(window.location.search).get('projectId');
-      if (requestedProject) setProjectId(requestedProject);
-      else setProjectId(current => current || (values[2].projects?.[0]?.id ?? ''));
+      if (requestedProject) {
+        setProjectId(requestedProject);
+        const projectIntegrations = integrationRows.filter((item: Row) => item.projectId === requestedProject);
+        const hasSource = projectIntegrations.some((item: Row) => item.direction === 'SOURCE');
+        const hasDestination = projectIntegrations.some((item: Row) => item.direction === 'DESTINATION');
+        if (hasSource && !hasDestination) setDirection('DESTINATION');
+        if (hasSource && hasDestination) setPipelineNextStep(true);
+      } else setProjectId(current => current || (values[2].projects?.[0]?.id ?? ''));
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Could not load integrations.');
     } finally { setLoading(false); }
@@ -115,11 +123,8 @@ export default function IntegrationsPage() {
     const parsed = configuration;
     const requiredByConnector: Record<string, string[]> = {
       postgres: ['host', 'port', 'database', 'username', 'password'], mysql: ['host', 'port', 'database', 'username', 'password'],
-      bigquery: ['project_id', 'dataset_id', 'credentials_json'], snowflake: ['account', 'database', 'warehouse', 'role', 'schema', 'username', 'password'],
-      redshift: ['host', 'port', 'database', 'username', 'password'], databricks: ['host', 'http_path', 'catalog', 'schema', 'access_token'],
+      bigquery: ['project_id', 'dataset_id', 'credentials_json'], databricks: ['host', 'http_path', 'catalog', 'schema', 'access_token'],
       mssql: ['host', 'database', 'username', 'password'], oracle: ['host', 'port', 'username', 'password', 'database'],
-      mongodb: ['host', 'port', 'database', 'user', 'password'], s3: ['bucket', 'aws_region'],
-      azure_blob_storage: ['azure_blob_storage_account_name', 'azure_blob_storage_account_key', 'azure_blob_storage_container_name'],
       gcs: ['gcs_bucket', 'service_account_json'],
     };
     const missing = (requiredByConnector[connectorId] ?? []).filter(key => parsed[key] === undefined || parsed[key] === null || parsed[key] === '');
@@ -142,8 +147,11 @@ export default function IntegrationsPage() {
         setFormSuggestion(data.error?.suggestion ?? 'Check the connector fields and service installation, then try again.');
         return;
       }
-      setNotice(direction === 'SOURCE' ? 'Source connector created.' : 'Destination connector created.');
+      const createdDirection = direction;
+      setNotice(createdDirection === 'SOURCE' ? 'Source connector created. Next, configure its destination.' : 'Destination connector created. Your integrations are ready for stream discovery.');
       setResourceName('');
+      if (createdDirection === 'SOURCE') { setDirection('DESTINATION'); setConnectorId('postgres'); setPipelineNextStep(false); }
+      else setPipelineNextStep(true);
       await load();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Connector creation failed.');
@@ -173,7 +181,7 @@ export default function IntegrationsPage() {
       </header>
 
       {loadError && <InlineError message={loadError} suggestion="Refresh the page or check the service and database connection." />}
-      {notice && <div role="status" className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>{notice}</div>}
+      {notice && <div role="status" className="rounded-md border px-3 py-3 text-sm setup-step-content" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}><div>{notice}</div>{pipelineNextStep && <Link className="btn btn-primary mt-3" href={"/pipelines/new?projectId="+encodeURIComponent(projectId)}>Discover streams and build pipeline <Database size={13}/></Link>}</div>}
 
       <section className="surface space-y-4 p-4 md:p-5">
         <div className="flex items-center gap-2">
