@@ -174,6 +174,8 @@ async function processEvents() {
         });
         await persistMetric(tx, job, 'bytes_synced', bytes, 'bytes', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'committed', eventType: event.eventType });
         await persistMetric(tx, job, 'rows_synced', rows, 'records', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'committed', eventType: event.eventType });
+        await persistMetric(tx, job, 'bytes_committed', bytes, 'bytes', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'committed', eventType: event.eventType });
+        await persistMetric(tx, job, 'records_committed', rows, 'records', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'committed', eventType: event.eventType });
         await persistMetric(tx, job, 'bytes_emitted', parseProviderCounter(normalized.bytesEmitted), 'bytes', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'emitted', eventType: event.eventType });
         await persistMetric(tx, job, 'records_emitted', parseProviderCounter(normalized.recordsEmitted), 'records', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'emitted', eventType: event.eventType });
         await tx.providerEvent.update({
