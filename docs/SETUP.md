@@ -14,7 +14,7 @@ Create an application role and database:
     CREATE ROLE arcticshift LOGIN PASSWORD 'use-a-strong-password';
     CREATE DATABASE arcticshift OWNER arcticshift;
 
-Set DATABASE_URL in the root .env file:
+Set DATABASE_URL and DIRECT_URL in the root .env file. For local PostgreSQL, both can use the same direct connection string:
 
     DATABASE_URL="postgresql://arcticshift:use-a-strong-password@localhost:5432/arcticshift?schema=public"
 
@@ -22,7 +22,7 @@ The application database stores metadata and job metrics. It is not the source o
 
 ## Environment
 
-Copy .env.example to .env. Configure DATABASE_URL, APP_BASE_URL, AUTH0_DOMAIN, AUTH0_CLIENT_ID, AUTH0_CLIENT_SECRET, AUTH0_SECRET and APP_ENCRYPTION_KEY. Follow the variable names in src/lib/env.ts and the example file.
+Copy .env.example to .env. Configure DATABASE_URL, DIRECT_URL, APP_BASE_URL, AUTH0_DOMAIN, AUTH0_CLIENT_ID, AUTH0_CLIENT_SECRET, AUTH0_SECRET and APP_ENCRYPTION_KEY. Follow the variable names in src/lib/env.ts and the example file.
 
 APP_ENCRYPTION_KEY must be exactly 64 hexadecimal characters (32 cryptographically random bytes). Keep it stable across deployments. Changing it without re-encrypting stored installation credentials makes those credentials unreadable. Never commit .env or share secrets.
 
