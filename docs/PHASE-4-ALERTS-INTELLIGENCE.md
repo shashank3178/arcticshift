@@ -2,7 +2,7 @@
 
 ## Delivered
 
-ArcticShift now includes configurable workspace alert rules, a deduplicated incident inbox, lifecycle controls, and scheduled evaluation by the authenticated observability worker.
+ArcticShift now includes configurable workspace operational alert rules, a deduplicated incident inbox, lifecycle controls, and scheduled evaluation by the authenticated observability worker.
 
 ### Detection rules
 
@@ -10,9 +10,8 @@ ArcticShift now includes configurable workspace alert rules, a deduplicated inci
 - **No successful sync:** alert when a pipeline has job history but no successful run inside the configured window.
 - **Long-running migration:** alert when an active job exceeds the configured age.
 - **Stale telemetry:** alert when previously observed provider telemetry stops updating for an active job; providers that have never reported metrics do not trigger a stale-telemetry alert.
-- **Throughput regression:** compare the latest observed bytes/second interval with the median of preceding valid intervals; alert when the drop meets the configured percentage. Requires at least four valid intervals and monotonic observations; missing/invalid samples do not trigger a false regression.
 
-Rules can apply to one pipeline or all pipelines in the active workspace. Severity is INFO, WARNING or CRITICAL.
+Rules can apply to one pipeline or all pipelines in the active workspace. Supported rules are repeated failures, no successful sync, long-running migration and stale telemetry. Severity is INFO, WARNING or CRITICAL.
 
 ### Incident lifecycle and delivery
 
@@ -42,7 +41,6 @@ All reads and writes are scoped to the active organization. Rule creation, edits
 ## Operational boundaries
 
 - Alert evaluation runs as part of the existing scheduled worker; the configured CRON schedule must be active.
-- Throughput regression is based on persisted provider-reported cumulative byte counters and is intentionally suppressed until enough valid samples exist. It is not a provider-native instantaneous metric.
 - No email, Slack, PagerDuty or webhook notification channel is configured in this phase. New incidents create in-app Notification records; external delivery channels require provider credentials and delivery retry policies.
 - Rules are opt-in; no default rules are silently enabled.
 - Worker cadence controls detection latency. It is not a hard real-time alerting guarantee.
