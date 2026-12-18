@@ -46,7 +46,6 @@ export default function IntegrationsPage() {
     if (Array.isArray(value)) return value.map(blankTemplate);
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, child]) => [key, blankTemplate(child)]));
     if (typeof value === 'string' && /^<.*>$/.test(value)) return '';
-    if (Array.isArray(value)) return value.map(blankTemplate);
     return value;
   }
   function updateConfig(path: string[], next: unknown) {
