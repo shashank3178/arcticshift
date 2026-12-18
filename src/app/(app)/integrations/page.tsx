@@ -27,6 +27,9 @@ export default function IntegrationsPage() {
   const [projectId, setProjectId] = useState('');
   const [resourceName, setResourceName] = useState('');
   const [configuration, setConfiguration] = useState<Record<string, unknown>>({});
+  const [jsonMode, setJsonMode] = useState(false);
+  const [configurationJson, setConfigurationJson] = useState('{}');
+  const [jsonError, setJsonError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -43,6 +46,7 @@ export default function IntegrationsPage() {
     if (Array.isArray(value)) return value.map(blankTemplate);
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, child]) => [key, blankTemplate(child)]));
     if (typeof value === 'string' && /^<.*>$/.test(value)) return '';
+    if (Array.isArray(value)) return value.map(blankTemplate);
     return value;
   }
   function updateConfig(path: string[], next: unknown) {
@@ -63,7 +67,9 @@ export default function IntegrationsPage() {
     if (value && typeof value === 'object' && !Array.isArray(value)) return <fieldset key={path.join('.')} className="rounded-lg border p-3 space-y-3" style={{ borderColor: 'var(--line)' }}><legend className="px-1 text-xs font-semibold">{label}</legend><div className="grid gap-3 md:grid-cols-2">{Object.entries(value as Record<string, unknown>).map(([childKey, child]) => renderConfigField(childKey, child, [...path, childKey]))}</div></fieldset>;
     const secret = /password|secret|token|private.?key|credential|access.?key/i.test(key);
     const longText = /credentials_json|service_account_json|private_key|json/i.test(key);
-    const input = typeof value === 'boolean'
+    const input = Array.isArray(value)
+      ? <label className="block text-xs font-semibold">{label}<input className="field mt-1" value={value.map(String).join(', ')} onChange={event => updateConfig(path, event.target.value.split(',').map(part => part.trim()).filter(Boolean))} placeholder="public, analytics"/><span className="mt-1 block font-normal muted">Separate values with commas.</span></label>
+      : typeof value === 'boolean'
       ? <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={value} onChange={event => updateConfig(path, event.target.checked)}/>{label}</label>
       : longText
         ? <label className="block text-xs font-semibold">{label}<textarea className="field mt-1 min-h-28 font-mono text-xs" value={String(value ?? '')} onChange={event => updateConfig(path, event.target.value)} placeholder="Paste the credential content here"/></label>
@@ -72,8 +78,27 @@ export default function IntegrationsPage() {
   }
 
   useEffect(() => {
-    if (selectedConfig) setConfiguration(blankTemplate(selectedConfig) as Record<string, unknown>);
+    if (selectedConfig) {
+      const next = blankTemplate(selectedConfig) as Record<string, unknown>;
+      setConfiguration(next);
+      setConfigurationJson(JSON.stringify(next, null, 2));
+      setJsonError('');
+    }
   }, [connectorId, direction]);
+
+  function applyJsonConfiguration() {
+    try {
+      const parsed: unknown = JSON.parse(configurationJson);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('The configuration must be a JSON object.');
+      setConfiguration(parsed as Record<string, unknown>);
+      setJsonError('');
+      setFormError('');
+      return parsed as Record<string, unknown>;
+    } catch (error) {
+      setJsonError(error instanceof Error ? error.message : 'Invalid JSON.');
+      return null;
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -120,7 +145,8 @@ export default function IntegrationsPage() {
     const installation = installations.find(item => item.id === installationId);
     if (!installation?.workspaceId) { setFormError('This installation has no external workspace ID.'); setFormSuggestion('Open Connections, edit or recreate the installation with its service workspace ID, then return here.'); return; }
 
-    const parsed = configuration;
+    const parsed = jsonMode ? applyJsonConfiguration() : configuration;
+    if (!parsed) { setFormError('Correct the JSON configuration before creating the connector.'); return; }
     const requiredByConnector: Record<string, string[]> = {
       postgres: ['host', 'port', 'database', 'username', 'password'], mysql: ['host', 'port', 'database', 'username', 'password'],
       bigquery: ['project_id', 'dataset_id', 'credentials_json'], databricks: ['host', 'http_path', 'catalog', 'schema', 'access_token'],
@@ -227,10 +253,10 @@ export default function IntegrationsPage() {
         </div>}
 
         <div className="space-y-3">
-          <div><h3 className="text-sm font-semibold">Connection details</h3><p className="text-xs muted">Enter normal connection fields. ArcticShift builds the connector configuration for Airbyte automatically.</p></div>
-          {selectedConfig && <div className="grid gap-3 md:grid-cols-2">{Object.entries(configuration).map(([key, value]) => renderConfigField(key, value))}</div>}
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Connection details</h3><p className="text-xs muted">Use the guided fields or paste a complete connector configuration as JSON.</p></div><div className="flex gap-2"><button type="button" className={`btn ${!jsonMode ? 'btn-primary' : ''}`} onClick={() => { setJsonMode(false); setJsonError(''); }}>Guided form</button><button type="button" className={`btn ${jsonMode ? 'btn-primary' : ''}`} onClick={() => { setConfigurationJson(JSON.stringify(configuration, null, 2)); setJsonMode(true); setJsonError(''); }}>JSON editor</button></div></div>
+          {selectedConfig && (jsonMode ? <label className="block text-xs font-semibold">Connector configuration JSON<textarea className="field mt-1 min-h-64 font-mono text-xs" spellCheck={false} value={configurationJson} onChange={event => { setConfigurationJson(event.target.value); setJsonError(''); }} placeholder={JSON.stringify(selectedConfig, null, 2)}/><span className="mt-1 block font-normal muted">Paste a JSON object matching the selected connector and direction. Do not share credentials in screenshots or logs.</span>{jsonError && <span className="mt-1 block text-red-500">{jsonError}</span>}</label> : <div className="grid gap-3 md:grid-cols-2">{Object.entries(configuration).map(([key, value]) => renderConfigField(key, value))}</div>)}
           <InlineError message={formError} suggestion={formSuggestion} />
-          <p className="text-xs muted">Passwords and tokens are masked. BigQuery service-account credentials can be pasted into the dedicated credential field. Connector validation is ultimately performed by the connected Airbyte installation.</p>
+          <p className="text-xs muted">Passwords and tokens are masked in guided mode. Connector fields must match the installed Airbyte connector version; use JSON mode for advanced options. The connected service performs final connector validation.</p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3" style={{ borderColor: 'var(--line)' }}>
