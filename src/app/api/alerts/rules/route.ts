@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 const schema = z.object({
   name: z.string().trim().min(2).max(100),
-  type: z.enum(['REPEATED_FAILURES', 'NO_SUCCESS', 'LONG_RUNNING', 'STALE_TELEMETRY', 'THROUGHPUT_REGRESSION']),
+  type: z.enum(['REPEATED_FAILURES', 'NO_SUCCESS', 'LONG_RUNNING', 'STALE_TELEMETRY']),
   severity: z.enum(['INFO', 'WARNING', 'CRITICAL']).default('WARNING'),
   pipelineId: z.string().min(1).nullable().optional(),
   threshold: z.number().int().min(1).max(100).default(3),

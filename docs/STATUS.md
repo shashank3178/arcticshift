@@ -12,14 +12,14 @@
 - Stream selection, sync modes, schedule and namespace configuration.
 - Pipeline rename, remote deletion, run-now and rediscovery workflow.
 - Live job polling with persisted cumulative byte/row counters and timestamped samples.
-- Inline pipeline progress, activity monitor and historical throughput charts.
+- Inline indeterminate pipeline progress, circular table activity indicators and provider-backed row/byte activity history.
 - In-app documentation at /docs and an expanded repository README.
 
 ## Important limitations
 
 - Connector configuration schemas are rendered when specification metadata is available; otherwise JSON configuration may be required.
 - Resource creation does not prove the external database credentials work. A real sync is required to validate the complete source-to-destination path.
-- Live byte/row metrics depend on fields returned by the configured job API and connector runtime. Missing values remain unavailable.
+- Aggregate job metrics depend on fields returned by the configured job API; extracted/committed totals may arrive in completion webhooks. Per-table metrics depend on optional stream-level provider statistics. Missing values remain unavailable.
 - The job status endpoint does not provide a dependable total expected row count. Exact in-progress percentages are not available from this contract.
 - Physical database and per-object sizes require connector-specific metadata or SQL queries with suitable permissions. They are not guessed from transfer counters.
 - Hosted execution cannot reach a database bound only to a developer machine's localhost.

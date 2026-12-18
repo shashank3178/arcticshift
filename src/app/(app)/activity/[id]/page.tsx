@@ -1,22 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Activity, Database, HardDrive, Gauge, RefreshCw, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Activity, Database, HardDrive, RefreshCw, AlertTriangle } from 'lucide-react';
 
 type Metrics = { bytesSynced: string | number | null; rowsSynced: string | number | null; durationSeconds: number | null; startedAt: string | null };
-type Sample = { at: number; bytes: bigint | null; rows: bigint | null };
-type ApiSample = { at: string; bytes: string | number | null; rows: string | number | null };
-type ExecutionHistory = { attempts?: Array<{ attemptNumber: number; status: string; startedAt: string | null; finishedAt: string | null; bytesSynced: string | null; rowsSynced: string | null; errorSummary: string | null }>; streamMetrics?: Array<{ attemptNumber: number | null; streamName: string; namespace: string | null; metricKey: string; numericValue: string | null; unit: string | null; observedAt: string }> };
-type Payload = { job?: any; metrics?: Metrics; origin?: string; warning?: string; sampledAt?: string | null; samples?: ApiSample[]; metricQuality?: Record<string, string>; streams?: Array<{ name: string; namespace: string | null; syncMode: string | null }> };
+type ExecutionHistory = { attempts?: Array<{ attemptNumber: number; status: string; startedAt: string | null; finishedAt: string | null; bytesSynced: string | null; rowsSynced: string | null; errorSummary: string | null }>; observations?: Array<{ metricKey: string; numericValue: string | null; observedAt: string; unit: string | null; sourceKind: string }>; streamMetrics?: Array<{ attemptNumber: number | null; streamName: string; namespace: string | null; metricKey: string; numericValue: string | null; unit: string | null; observedAt: string }> };
+type Payload = { job?: any; metrics?: Metrics; origin?: string; warning?: string; sampledAt?: string | null; metricQuality?: Record<string, string>; streams?: Array<{ name: string; namespace: string | null; syncMode: string | null }> };
 
-function counter(value: string | number | null | undefined): bigint | null {
-  if (value == null) return null;
-  if (typeof value === 'string' && /^\d+$/.test(value)) return BigInt(value);
-  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
-  return null;
-}
 function formatBytes(value: number | string | null | undefined) {
   if (value == null) return 'Not reported';
   if (typeof value === 'string' && /^\d+$/.test(value)) {
@@ -46,26 +38,14 @@ function formatDuration(value: number | null | undefined) {
   const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
   return h ? h + 'h ' + m + 'm ' + s + 's' : m ? m + 'm ' + s + 's' : s + 's';
 }
-function rate(current: bigint | null, previous: bigint | null, seconds: number | null) {
-  if (current == null || previous == null || seconds == null || seconds <= 0 || current < previous) return null;
-  return Number(current - previous) / seconds;
-}
-function Sparkline({ values, label, suffix }: { values: number[]; label: string; suffix: string }) {
-  const max = Math.max(1, ...values);
-  const points = values.map((value, index) => {
-    const x = values.length < 2 ? 0 : (index / (values.length - 1)) * 300;
-    const y = 76 - (value / max) * 64;
-    return x + ',' + y;
-  }).join(' ');
-  return <div className="space-y-2">
-    <div className="flex items-center justify-between text-xs muted"><span>{label}</span><span>{values.length} measured intervals</span></div>
-    {values.length > 0 ? <svg viewBox="0 0 300 84" role="img" aria-label={label + ' over time'} className="w-full h-24 overflow-visible">
-      <path d="M0 76 H300 M0 44 H300 M0 12 H300" stroke="currentColor" opacity=".12" fill="none" strokeDasharray="3 4"/>
-      {values.length > 1 && <polyline points={points} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>}
-      {values.length === 1 && <circle cx="0" cy={76 - (values[0] / max) * 64} r="3" fill="var(--accent)"/>}
-    </svg> : <p className="text-sm muted py-8">Not enough provider samples to calculate this metric yet.</p>}
-    <p className="text-[11px] muted">Scale: {suffix}</p>
-  </div>;
+function StatusRing({ state, label, size = 40 }: { state: 'active' | 'complete' | 'stopped' | 'idle'; label: string; size?: number }) {
+  const circumference = 100.53;
+  const offset = state === 'complete' ? 0 : state === 'active' ? 68 : circumference;
+  const stroke = state === 'complete' ? '#16a34a' : state === 'stopped' ? '#dc2626' : state === 'active' ? 'var(--accent)' : 'var(--line)';
+  return <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label={label} className={state === 'active' ? 'motion-safe:animate-spin shrink-0' : 'shrink-0'}>
+    <circle cx="20" cy="20" r="16" fill="none" stroke="var(--line)" strokeWidth="4"/>
+    <circle cx="20" cy="20" r="16" fill="none" stroke={stroke} strokeWidth="4" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} transform="rotate(-90 20 20)"/>
+  </svg>;
 }
 
 export default function JobMonitorPage() {
@@ -73,7 +53,6 @@ export default function JobMonitorPage() {
   const router = useRouter();
   const id = params.id;
   const [payload, setPayload] = useState<Payload>({});
-  const [samples, setSamples] = useState<Sample[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [executionHistory, setExecutionHistory] = useState<ExecutionHistory>({});
@@ -88,12 +67,6 @@ export default function JobMonitorPage() {
       setError(result.warning ?? '');
       const historyResponse = await fetch('/api/jobs/' + encodeURIComponent(id) + '/metrics?limit=250', { cache: 'no-store' });
       if (historyResponse.ok) setExecutionHistory(await historyResponse.json());
-      const history = Array.isArray(result.samples) ? result.samples as ApiSample[] : [];
-      setSamples(history.map(sample => ({
-        at: new Date(sample.at).getTime(),
-        bytes: counter(sample.bytes),
-        rows: counter(sample.rows),
-      })).filter(sample => Number.isFinite(sample.at)));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Live metrics unavailable');
     } finally {
@@ -131,21 +104,13 @@ export default function JobMonitorPage() {
 
   const metrics = payload.metrics;
   const status = String(payload.job?.status ?? 'PENDING');
-  const latest = samples[samples.length - 1], previous = samples[samples.length - 2];
-  const sampleSeconds = latest && previous ? (latest.at - previous.at) / 1000 : null;
-  const bytesPerSecond = rate(latest?.bytes ?? null, previous?.bytes ?? null, sampleSeconds);
-  const rowsPerSecond = rate(latest?.rows ?? null, previous?.rows ?? null, sampleSeconds);
   const duration = metrics?.durationSeconds ?? (metrics?.startedAt ? Math.max(0, (Date.now() - new Date(metrics.startedAt).getTime()) / 1000) : null);
   const terminal = ['SUCCEEDED', 'FAILED', 'CANCELLED', 'INCOMPLETE'].includes(status);
   const statusLabel = status.toLowerCase().replaceAll('_', ' ');
-  const byteSeries = useMemo(() => samples.slice(1).flatMap((sample, index) => {
-    const value = rate(sample.bytes, samples[index].bytes, (sample.at - samples[index].at) / 1000);
-    return value == null ? [] : [value];
-  }), [samples]);
-  const rowSeries = useMemo(() => samples.slice(1).flatMap((sample, index) => {
-    const value = rate(sample.rows, samples[index].rows, (sample.at - samples[index].at) / 1000);
-    return value == null ? [] : [value];
-  }), [samples]);
+  const latestMetric = (key: string) => {
+    const values = (executionHistory.observations ?? []).filter(item => item.metricKey === key).sort((a, b) => a.observedAt.localeCompare(b.observedAt));
+    return values[values.length - 1]?.numericValue ?? null;
+  };
 
   return <main className="max-w-6xl space-y-6">
     <Link href="/activity" className="btn"><ArrowLeft size={14}/> Back to activity</Link>
@@ -156,24 +121,30 @@ export default function JobMonitorPage() {
 
     {error && <div className="surface p-3 text-sm flex gap-2 items-start"><AlertTriangle size={15}/><span>{error} {payload.origin === 'local_snapshot' ? 'Showing the last persisted state; live metrics are unavailable.' : ''}</span></div>}
 
-    <section className="surface p-5 space-y-2">
-      <div className="flex justify-between gap-3 items-center"><div><h2 className="font-semibold">Execution status</h2><p className="text-xs muted mt-1">Progress percentage is withheld unless the provider supplies a trustworthy total.</p></div><span className="text-xs muted">{terminal ? 'Terminal state' : 'Active state'}</span></div>
-      <div className="text-lg font-semibold capitalize">{statusLabel}</div>
-      {!terminal && <div className="h-2 overflow-hidden rounded-full" style={{ background: 'var(--bg)' }} role="progressbar" aria-label="Migration running; exact percentage not reported"><div className="h-full w-1/3 rounded-full animate-pulse" style={{ background: 'var(--accent)' }}/></div>}
-      {terminal && <div className="h-2 overflow-hidden rounded-full" style={{ background: 'var(--bg)' }}><div className="h-full rounded-full" style={{ width: status === 'SUCCEEDED' ? '100%' : '0%', background: status === 'SUCCEEDED' ? 'var(--accent)' : 'transparent' }}/></div>}
-      <div className="flex flex-wrap justify-between gap-2 text-xs muted"><span>{status === 'SUCCEEDED' ? 'Provider confirmed successful completion.' : terminal ? 'Provider reported that this job stopped.' : 'Live job polling is active. Airbyte has not reported a reliable completion total, so progress is shown as indeterminate rather than an invented percentage.'}</span><span>{formatDuration(duration)} elapsed</span></div>
+    <section className="surface p-5 space-y-3">
+      <div className="flex items-center justify-between gap-4">
+        <div><h2 className="font-semibold">Execution status</h2><p className="text-xs muted mt-1">Live job state from the connected provider. No estimated completion percentage is displayed.</p></div>
+        <StatusRing state={status === 'SUCCEEDED' ? 'complete' : terminal ? 'stopped' : status === 'RUNNING' ? 'active' : 'idle'} label={statusLabel} size={52}/>
+      </div>
+      <div className="flex flex-wrap justify-between gap-2 text-xs muted"><span>{status === 'SUCCEEDED' ? 'Provider confirmed successful completion.' : terminal ? 'Provider reported that this job stopped.' : status === 'RUNNING' ? 'Migration is running. The indicator reflects job activity, not a calculated percentage.' : 'Waiting for the provider to start the migration.'}</span><span>{formatDuration(duration)} elapsed</span></div>
+      {status === 'RUNNING' && <div className="h-2 overflow-hidden rounded-full" style={{ background: 'var(--bg)' }} role="progressbar" aria-label="Migration is running; completion percentage is not available"><div className="migration-progress-indicator h-full w-1/3 rounded-full" style={{ background: 'var(--accent)' }}/></div>}
     </section>
 
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><Database size={14}/> Records reported</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatNumber(metrics?.rowsSynced)}</div><div className="text-xs muted mt-1">{rowsPerSecond == null ? 'Rate unavailable' : formatNumber(rowsPerSecond) + ' records/sec'}</div></div>
-      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><HardDrive size={14}/> Bytes reported</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatBytes(metrics?.bytesSynced)}</div><div className="text-xs muted mt-1">{bytesPerSecond == null ? 'Rate unavailable' : formatBytes(bytesPerSecond) + '/sec'}</div></div>
-      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><Gauge size={14}/> Throughput</div><div className="text-2xl font-bold mt-2 tabular-nums">{bytesPerSecond == null ? 'Not available' : formatBytes(bytesPerSecond) + '/s'}</div><div className="text-xs muted mt-1">Calculated from successive provider observations</div></div>
-      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><Activity size={14}/> Duration</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatDuration(duration)}</div><div className="text-xs muted mt-1">Provider job runtime or elapsed time</div></div>
+      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><Database size={14}/> Records reported</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatNumber(metrics?.rowsSynced)}</div><div className="text-xs muted mt-1">Provider job-level counter</div></div>
+      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><HardDrive size={14}/> Bytes reported</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatBytes(metrics?.bytesSynced)}</div><div className="text-xs muted mt-1">Airbyte-observed transfer volume</div></div>
+      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><Activity size={14}/> Duration</div><div className="text-2xl font-bold mt-2 tabular-nums">{formatDuration(duration)}</div><div className="text-xs muted mt-1">Provider runtime or elapsed time</div></div>
+      <div className="surface p-4"><div className="flex items-center gap-2 text-xs muted"><RefreshCw size={14}/> Last provider update</div><div className="text-sm font-semibold mt-2 tabular-nums">{payload.sampledAt ? new Date(payload.sampledAt).toLocaleString() : 'Not reported'}</div><div className="text-xs muted mt-1">Most recent saved job sample</div></div>
     </section>
 
-    <section className="grid gap-4 lg:grid-cols-2">
-      <div className="surface p-5"><h2 className="font-semibold mb-4">Data throughput</h2><Sparkline values={byteSeries} label="Bytes transferred per second" suffix="bytes/sec"/></div>
-      <div className="surface p-5"><h2 className="font-semibold mb-4">Records processed</h2><Sparkline values={rowSeries} label="Records per second" suffix="records/sec"/></div>
+    <section className="surface p-5 space-y-3">
+      <div><h2 className="font-semibold">Final sync summary</h2><p className="text-xs muted mt-1">Extracted and committed totals are shown when Airbyte supplies them in a sync notification. They may only become available after the run finishes.</p></div>
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+        <div><div className="text-[11px] muted">Records extracted</div><div className="font-semibold mt-1">{formatNumber(latestMetric('records_emitted'))}</div></div>
+        <div><div className="text-[11px] muted">Records committed</div><div className="font-semibold mt-1">{formatNumber(latestMetric('records_committed'))}</div></div>
+        <div><div className="text-[11px] muted">Bytes emitted</div><div className="font-semibold mt-1">{formatBytes(latestMetric('bytes_emitted'))}</div></div>
+        <div><div className="text-[11px] muted">Bytes committed</div><div className="font-semibold mt-1">{formatBytes(latestMetric('bytes_committed'))}</div></div>
+      </div>
     </section>
 
     <section className="surface p-5 space-y-2"><h2 className="font-semibold">Job details</h2><div className="grid gap-3 sm:grid-cols-2 text-sm">
@@ -186,33 +157,52 @@ export default function JobMonitorPage() {
     </div></section>
 
     <section className="grid gap-4 lg:grid-cols-2">
-      <div className="surface p-5 space-y-3">
-        <div><h2 className="font-semibold">Execution attempts</h2><p className="text-xs muted mt-1">Only attempts returned by the provider are listed. Retry runs are linked separately.</p></div>
-        {executionHistory.attempts?.length ? executionHistory.attempts.map(attempt => <div key={attempt.attemptNumber} className="rounded-lg border p-3 text-sm" style={{ borderColor: 'var(--line)' }}>
+      {executionHistory.attempts?.length ? <div className="surface p-5 space-y-3">
+        <div><h2 className="font-semibold">Execution attempts</h2><p className="text-xs muted mt-1">Only attempt details actually returned by the provider are shown.</p></div>
+        {executionHistory.attempts.map(attempt => <div key={attempt.attemptNumber} className="rounded-lg border p-3 text-sm" style={{ borderColor: 'var(--line)' }}>
           <div className="flex justify-between gap-2"><strong>Attempt {attempt.attemptNumber}</strong><span className="capitalize">{attempt.status.toLowerCase()}</span></div>
           <p className="text-xs muted mt-1">{attempt.startedAt ? new Date(attempt.startedAt).toLocaleString() : 'Start not reported'}{attempt.finishedAt ? ' – ' + new Date(attempt.finishedAt).toLocaleString() : ''}</p>
           <p className="text-xs mt-2">Records: {formatNumber(attempt.rowsSynced)} · Bytes: {formatBytes(attempt.bytesSynced)}</p>
           {attempt.errorSummary && <p className="text-xs mt-2 text-red-500">{attempt.errorSummary}</p>}
-        </div>) : <p className="text-sm muted">Attempt-level details are not reported by the connected provider response yet.</p>}
-      </div>
+        </div>)}
+      </div> : null}
       <div className="surface p-5 space-y-3 lg:col-span-2">
-        <div><h2 className="font-semibold">Table-level migration progress</h2><p className="text-xs muted mt-1">Rows fetched and committed are Airbyte attempt streamStats counters. Missing counters remain unavailable; job-wide totals are never copied into individual tables.</p></div>
-        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">State</th><th className="py-2 text-right">Rows fetched</th><th className="py-2 text-right">Rows committed</th><th className="py-2 text-right">Bytes committed</th></tr></thead><tbody>{payload.streams.map(stream => {
+        <div><h2 className="font-semibold">Table-level migration activity</h2><p className="text-xs muted mt-1">Per-table rows and bytes are taken only from provider attempt streamStats. Reading and writing are shown only when successive counters increase. Airbyte Cloud's public job API does not guarantee per-table counters; ArcticShift does not use the deprecated Configuration API or copy job totals into individual tables.</p></div>
+        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">Progress</th><th className="py-2">Activity</th><th className="py-2 text-right">Records read</th><th className="py-2 text-right">Records committed</th><th className="py-2 text-right">Bytes read</th><th className="py-2 text-right">Bytes committed</th><th className="py-2">Last update</th></tr></thead><tbody>{payload.streams.map(stream => {
           const samples = executionHistory.streamMetrics ?? [];
           const matching = samples.filter(item => item.streamName === stream.name && (item.namespace ?? '') === (stream.namespace ?? ''));
-          const latest = (key: string) => matching.filter(item => item.metricKey === key).sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0]?.numericValue ?? null;
-          const fetched = latest('records_emitted'), committed = latest('records_committed'), bytes = latest('bytes_committed');
-          const state = status === 'SUCCEEDED' ? 'Completed' : status === 'FAILED' || status === 'INCOMPLETE' ? 'Failed' : status === 'CANCELLED' ? 'Cancelled' : status === 'PENDING' || status === 'QUEUED' ? 'Pending' : committed != null ? 'Migrating' : fetched != null ? 'Fetched · awaiting commit' : 'Awaiting Airbyte stats';
+          const ordered = (key: string) => matching.filter(item => item.metricKey === key).sort((a, b) => a.observedAt.localeCompare(b.observedAt));
+          const latest = (key: string) => ordered(key)[ordered(key).length - 1]?.numericValue ?? null;
+          const advanced = (key: string) => {
+            const values = ordered(key);
+            if (values.length < 2) return false;
+            const latestObservation = values[values.length - 1];
+            if (Date.now() - new Date(latestObservation.observedAt).getTime() > 90_000) return false;
+            try { return BigInt(latestObservation.numericValue ?? '0') > BigInt(values[values.length - 2].numericValue ?? '0'); }
+            catch { return false; }
+          };
+          const fetched = latest('records_emitted'), committed = latest('records_committed');
+          const bytesRead = latest('bytes_emitted'), bytesWritten = latest('bytes_committed');
+          const reading = advanced('records_emitted') || advanced('bytes_emitted');
+          const writing = advanced('records_committed') || advanced('bytes_committed');
+          const hasStats = matching.length > 0;
+          const activity = writing ? 'Writing to destination' : reading ? 'Fetching from source' : hasStats ? 'Waiting for next update' : 'Table telemetry unavailable';
+          const state = status === 'SUCCEEDED' ? 'Completed' : status === 'FAILED' || status === 'INCOMPLETE' ? 'Job failed' : status === 'CANCELLED' ? 'Stopped' : status === 'PENDING' || status === 'QUEUED' ? 'Pending' : activity;
+          const lastUpdate = matching.reduce<string | null>((latestAt, item) => !latestAt || item.observedAt > latestAt ? item.observedAt : latestAt, null);
+          const ringState = status === 'SUCCEEDED' ? 'complete' : status === 'FAILED' || status === 'INCOMPLETE' || status === 'CANCELLED' ? 'stopped' : reading || writing ? 'active' : 'idle';
           return <tr key={stream.name + ':' + (stream.namespace ?? '')} className="border-t" style={{ borderColor: 'var(--line)' }}>
             <td className="py-2"><div className="font-medium">{stream.name}</div><div className="muted">{stream.namespace ?? 'Default namespace'}</div></td>
             <td className="py-2 capitalize">{(stream.syncMode ?? '—').replaceAll('_', ' ')}</td>
-            <td className="py-2"><span className="badge">{state}</span></td>
+            <td className="py-2"><StatusRing state={ringState} label={state} size={34}/></td>
+            <td className="py-2"><div className={"inline-flex items-center gap-1 " + (reading || writing ? 'text-emerald-600 font-semibold' : 'muted')}>{(reading || writing) && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"/>}{activity}</div><div className="muted mt-1">{state}</div></td>
             <td className="py-2 text-right tabular-nums">{formatNumber(fetched)}</td>
             <td className="py-2 text-right tabular-nums">{formatNumber(committed)}</td>
-            <td className="py-2 text-right tabular-nums">{formatBytes(bytes)}</td>
+            <td className="py-2 text-right tabular-nums">{formatBytes(bytesRead)}</td>
+            <td className="py-2 text-right tabular-nums">{formatBytes(bytesWritten)}</td>
+            <td className="py-2 muted">{lastUpdate ? new Date(lastUpdate).toLocaleTimeString() : 'Not reported'}</td>
           </tr>;
-        })}</tbody></table></div> : <p className="text-sm muted">No configured stream catalog was saved with this pipeline. Rediscover and save the pipeline to enable table-level progress tracking.</p>}
-        {!executionHistory.streamMetrics?.length && <p className="text-xs muted">The configured tables are listed, but this Airbyte installation has not returned per-stream attempt counters yet. Their state is waiting for provider stats, not zero rows.</p>}
+        })}</tbody></table></div> : <p className="text-sm muted">No configured stream catalog was saved with this pipeline. Rediscover and save the pipeline to display its selected tables.</p>}
+        {!executionHistory.streamMetrics?.length && <p className="text-xs muted">The selected tables are listed, but this provider has not returned per-table counters. Their progress is unavailable—not zero—and no job-level totals are copied into them.</p>}
       </div>
     </section>
   </main>;

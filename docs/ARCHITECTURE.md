@@ -20,4 +20,4 @@ Every application API resolves the active workspace from a server-side cookie on
 
 ## Metrics
 
-The job adapter stores cumulative bytes and rows only when the external job API reports them. Historical samples are retained for 24 hours and the monitor renders the latest 60. Throughput is derived from successive samples and actual elapsed time. The job API does not provide a trustworthy expected total for all source rows; an in-progress percentage is therefore not fabricated.
+The job adapter stores aggregate bytes and rows only when the external job API reports them. Completion webhooks can add extracted and committed totals. Historical job samples are retained for 30 days and the monitor reads the latest 120. Optional table-level counters are stored only when the provider returns stream statistics; Airbyte Cloud's public job API does not guarantee them. No throughput rate, ETA or in-progress completion percentage is fabricated without supported samples and a trustworthy denominator.

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Boxes, Database, ShieldCheck, Trash2 } from 'lucide-react';
 import { connectorTemplates, getConnectorTemplate, type ConnectorDirection } from '@/lib/connectors/catalog';
 import { InlineError } from '@/components/inline-error';
@@ -26,12 +27,16 @@ export default function IntegrationsPage() {
   const [projectId, setProjectId] = useState('');
   const [resourceName, setResourceName] = useState('');
   const [configuration, setConfiguration] = useState<Record<string, unknown>>({});
+  const [jsonMode, setJsonMode] = useState(false);
+  const [configurationJson, setConfigurationJson] = useState('{}');
+  const [jsonError, setJsonError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [formError, setFormError] = useState('');
   const [formSuggestion, setFormSuggestion] = useState('');
   const [notice, setNotice] = useState('');
+  const [pipelineNextStep, setPipelineNextStep] = useState(false);
 
   const available = useMemo(() => connectorTemplates.filter(item => item.directions.includes(direction)), [direction]);
   const selected = connectorTemplates.find(item => item.id === connectorId && item.directions.includes(direction)) ?? available[0];
@@ -61,7 +66,9 @@ export default function IntegrationsPage() {
     if (value && typeof value === 'object' && !Array.isArray(value)) return <fieldset key={path.join('.')} className="rounded-lg border p-3 space-y-3" style={{ borderColor: 'var(--line)' }}><legend className="px-1 text-xs font-semibold">{label}</legend><div className="grid gap-3 md:grid-cols-2">{Object.entries(value as Record<string, unknown>).map(([childKey, child]) => renderConfigField(childKey, child, [...path, childKey]))}</div></fieldset>;
     const secret = /password|secret|token|private.?key|credential|access.?key/i.test(key);
     const longText = /credentials_json|service_account_json|private_key|json/i.test(key);
-    const input = typeof value === 'boolean'
+    const input = Array.isArray(value)
+      ? <label className="block text-xs font-semibold">{label}<input className="field mt-1" value={value.map(String).join(', ')} onChange={event => updateConfig(path, event.target.value.split(',').map(part => part.trim()).filter(Boolean))} placeholder="public, analytics"/><span className="mt-1 block font-normal muted">Separate values with commas.</span></label>
+      : typeof value === 'boolean'
       ? <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={value} onChange={event => updateConfig(path, event.target.checked)}/>{label}</label>
       : longText
         ? <label className="block text-xs font-semibold">{label}<textarea className="field mt-1 min-h-28 font-mono text-xs" value={String(value ?? '')} onChange={event => updateConfig(path, event.target.value)} placeholder="Paste the credential content here"/></label>
@@ -70,8 +77,27 @@ export default function IntegrationsPage() {
   }
 
   useEffect(() => {
-    if (selectedConfig) setConfiguration(blankTemplate(selectedConfig) as Record<string, unknown>);
+    if (selectedConfig) {
+      const next = blankTemplate(selectedConfig) as Record<string, unknown>;
+      setConfiguration(next);
+      setConfigurationJson(JSON.stringify(next, null, 2));
+      setJsonError('');
+    }
   }, [connectorId, direction]);
+
+  function applyJsonConfiguration() {
+    try {
+      const parsed: unknown = JSON.parse(configurationJson);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('The configuration must be a JSON object.');
+      setConfiguration(parsed as Record<string, unknown>);
+      setJsonError('');
+      setFormError('');
+      return parsed as Record<string, unknown>;
+    } catch (error) {
+      setJsonError(error instanceof Error ? error.message : 'Invalid JSON.');
+      return null;
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -93,8 +119,14 @@ export default function IntegrationsPage() {
       setProjects(values[2].projects ?? []);
       setInstallationId(current => current || installationRows.find((item: Installation) => item.workspaceId)?.id || '');
       const requestedProject = new URLSearchParams(window.location.search).get('projectId');
-      if (requestedProject) setProjectId(requestedProject);
-      else setProjectId(current => current || (values[2].projects?.[0]?.id ?? ''));
+      if (requestedProject) {
+        setProjectId(requestedProject);
+        const projectIntegrations = integrationRows.filter((item: Row) => item.projectId === requestedProject);
+        const hasSource = projectIntegrations.some((item: Row) => item.direction === 'SOURCE');
+        const hasDestination = projectIntegrations.some((item: Row) => item.direction === 'DESTINATION');
+        if (hasSource && !hasDestination) setDirection('DESTINATION');
+        if (hasSource && hasDestination) setPipelineNextStep(true);
+      } else setProjectId(current => current || (values[2].projects?.[0]?.id ?? ''));
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Could not load integrations.');
     } finally { setLoading(false); }
@@ -112,14 +144,12 @@ export default function IntegrationsPage() {
     const installation = installations.find(item => item.id === installationId);
     if (!installation?.workspaceId) { setFormError('This installation has no external workspace ID.'); setFormSuggestion('Open Connections, edit or recreate the installation with its service workspace ID, then return here.'); return; }
 
-    const parsed = configuration;
+    const parsed = jsonMode ? applyJsonConfiguration() : configuration;
+    if (!parsed) { setFormError('Correct the JSON configuration before creating the connector.'); return; }
     const requiredByConnector: Record<string, string[]> = {
       postgres: ['host', 'port', 'database', 'username', 'password'], mysql: ['host', 'port', 'database', 'username', 'password'],
-      bigquery: ['project_id', 'dataset_id', 'credentials_json'], snowflake: ['account', 'database', 'warehouse', 'role', 'schema', 'username', 'password'],
-      redshift: ['host', 'port', 'database', 'username', 'password'], databricks: ['host', 'http_path', 'catalog', 'schema', 'access_token'],
+      bigquery: ['project_id', 'dataset_id', 'credentials_json'], databricks: ['host', 'http_path', 'catalog', 'schema', 'access_token'],
       mssql: ['host', 'database', 'username', 'password'], oracle: ['host', 'port', 'username', 'password', 'database'],
-      mongodb: ['host', 'port', 'database', 'user', 'password'], s3: ['bucket', 'aws_region'],
-      azure_blob_storage: ['azure_blob_storage_account_name', 'azure_blob_storage_account_key', 'azure_blob_storage_container_name'],
       gcs: ['gcs_bucket', 'service_account_json'],
     };
     const missing = (requiredByConnector[connectorId] ?? []).filter(key => parsed[key] === undefined || parsed[key] === null || parsed[key] === '');
@@ -142,8 +172,11 @@ export default function IntegrationsPage() {
         setFormSuggestion(data.error?.suggestion ?? 'Check the connector fields and service installation, then try again.');
         return;
       }
-      setNotice(direction === 'SOURCE' ? 'Source connector created.' : 'Destination connector created.');
+      const createdDirection = direction;
+      setNotice(createdDirection === 'SOURCE' ? 'Source connector created. Next, configure its destination.' : 'Destination connector created. Your integrations are ready for stream discovery.');
       setResourceName('');
+      if (createdDirection === 'SOURCE') { setDirection('DESTINATION'); setConnectorId('postgres'); setPipelineNextStep(false); }
+      else setPipelineNextStep(true);
       await load();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Connector creation failed.');
@@ -173,7 +206,7 @@ export default function IntegrationsPage() {
       </header>
 
       {loadError && <InlineError message={loadError} suggestion="Refresh the page or check the service and database connection." />}
-      {notice && <div role="status" className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>{notice}</div>}
+      {notice && <div role="status" className="rounded-md border px-3 py-3 text-sm setup-step-content" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}><div>{notice}</div>{pipelineNextStep && <Link className="btn btn-primary mt-3" href={"/pipelines/new?projectId="+encodeURIComponent(projectId)}>Discover streams and build pipeline <Database size={13}/></Link>}</div>}
 
       <section className="surface space-y-4 p-4 md:p-5">
         <div className="flex items-center gap-2">
@@ -219,10 +252,10 @@ export default function IntegrationsPage() {
         </div>}
 
         <div className="space-y-3">
-          <div><h3 className="text-sm font-semibold">Connection details</h3><p className="text-xs muted">Enter normal connection fields. ArcticShift builds the connector configuration for Airbyte automatically.</p></div>
-          {selectedConfig && <div className="grid gap-3 md:grid-cols-2">{Object.entries(configuration).map(([key, value]) => renderConfigField(key, value))}</div>}
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Connection details</h3><p className="text-xs muted">Use the guided fields or paste a complete connector configuration as JSON.</p></div><div className="flex gap-2"><button type="button" className={`btn ${!jsonMode ? 'btn-primary' : ''}`} onClick={() => { setJsonMode(false); setJsonError(''); }}>Guided form</button><button type="button" className={`btn ${jsonMode ? 'btn-primary' : ''}`} onClick={() => { setConfigurationJson(JSON.stringify(configuration, null, 2)); setJsonMode(true); setJsonError(''); }}>JSON editor</button></div></div>
+          {selectedConfig && (jsonMode ? <label className="block text-xs font-semibold">Connector configuration JSON<textarea className="field mt-1 min-h-64 font-mono text-xs" spellCheck={false} value={configurationJson} onChange={event => { setConfigurationJson(event.target.value); setJsonError(''); }} placeholder={JSON.stringify(selectedConfig, null, 2)}/><span className="mt-1 block font-normal muted">Paste a JSON object matching the selected connector and direction. Do not share credentials in screenshots or logs.</span>{jsonError && <span className="mt-1 block text-red-500">{jsonError}</span>}</label> : <div className="grid gap-3 md:grid-cols-2">{Object.entries(configuration).map(([key, value]) => renderConfigField(key, value))}</div>)}
           <InlineError message={formError} suggestion={formSuggestion} />
-          <p className="text-xs muted">Passwords and tokens are masked. BigQuery service-account credentials can be pasted into the dedicated credential field. Connector validation is ultimately performed by the connected Airbyte installation.</p>
+          <p className="text-xs muted">Passwords and tokens are masked in guided mode. Connector fields must match the installed Airbyte connector version; use JSON mode for advanced options. The connected service performs final connector validation.</p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3" style={{ borderColor: 'var(--line)' }}>

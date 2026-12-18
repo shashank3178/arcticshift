@@ -31,7 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       ...(metricKey ? { metricKey } : {}),
       observedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) },
     },
-    orderBy: { observedAt: 'asc' },
+    orderBy: { observedAt: 'desc' },
     take,
     select: {
       id: true, metricKey: true, numericValue: true, textValue: true, unit: true,
@@ -52,13 +52,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         ...(metricKey ? { metricKey } : {}),
         observedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) },
       },
-      orderBy: { observedAt: 'asc' },
+      orderBy: { observedAt: 'desc' },
       take,
     }),
   ]);
 
   return NextResponse.json({
-    observations: observations.map(item => ({
+    observations: observations.reverse().map(item => ({
       ...item,
       numericValue: item.numericValue?.toString() ?? null,
       observedAt: item.observedAt.toISOString(),
@@ -74,7 +74,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       createdAt: item.createdAt.toISOString(),
       updatedAt: item.updatedAt.toISOString(),
     })),
-    streamMetrics: streamMetrics.map(item => ({
+    streamMetrics: streamMetrics.reverse().map(item => ({
       ...item,
       numericValue: item.numericValue?.toString() ?? null,
       observedAt: item.observedAt.toISOString(),

@@ -9,7 +9,6 @@ import {
   parseProviderJobStatus,
 } from '@/lib/observability/airbyte';
 import { persistProviderExecutionDetails } from '@/lib/observability/provider-details';
-import { detectThroughputRegression } from '@/lib/alerts/throughput';
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -175,6 +174,10 @@ async function processEvents() {
         });
         await persistMetric(tx, job, 'bytes_synced', bytes, 'bytes', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'committed', eventType: event.eventType });
         await persistMetric(tx, job, 'rows_synced', rows, 'records', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'committed', eventType: event.eventType });
+        await persistMetric(tx, job, 'bytes_committed', bytes, 'bytes', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'committed', eventType: event.eventType });
+        await persistMetric(tx, job, 'records_committed', rows, 'records', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'committed', eventType: event.eventType });
+        await persistMetric(tx, job, 'bytes_emitted', parseProviderCounter(normalized.bytesEmitted), 'bytes', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'emitted', eventType: event.eventType });
+        await persistMetric(tx, job, 'records_emitted', parseProviderCounter(normalized.recordsEmitted), 'records', 'AIRBYTE_WEBHOOK', occurredAt, { metricRole: 'emitted', eventType: event.eventType });
         await tx.providerEvent.update({
           where: { id: event.id },
           data: { processedAt: new Date(), processingStartedAt: null, processingError: null },
@@ -545,31 +548,6 @@ async function evaluateAlerts() {
       }
     }
 
-    if (rule.type === 'THROUGHPUT_REGRESSION') {
-      const jobs = await db.jobRun.findMany({
-        where: { organizationId: rule.organizationId, ...(rule.pipelineId ? { pipelineId: rule.pipelineId } : {}), status: { in: [...activeStatuses] } },
-        include: { pipeline: { select: { name: true } } },
-        take: 25,
-      });
-      for (const job of jobs) {
-        const samples = await db.metricObservation.findMany({
-          where: { organizationId: rule.organizationId, jobId: job.id, metricKey: 'bytes_synced', quality: 'OBSERVED', numericValue: { not: null } },
-          orderBy: { observedAt: 'desc' }, take: 8,
-          select: { numericValue: true, observedAt: true },
-        });
-        const regression = detectThroughputRegression(
-          samples.map(sample => ({ value: sample.numericValue?.toString() ?? '', observedAt: sample.observedAt })),
-          rule.threshold,
-        );
-        if (regression) triggers.push({
-          dedupeKey: `throughput-regression:${rule.id}:${job.id}`,
-          pipelineId: job.pipelineId, jobId: job.id,
-          title: `Migration throughput regressed: ${job.pipeline.name}`,
-          description: `Observed byte throughput is ${Math.round(regression.dropPercent)}% below the recent baseline.`,
-          context: { ...regression, dropPercent: Math.round(regression.dropPercent) },
-        });
-      }
-    }
 
     const activeKeys = new Set(triggers.map(trigger => trigger.dedupeKey));
     for (const trigger of triggers) {

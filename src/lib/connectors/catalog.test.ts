@@ -4,8 +4,7 @@ import { connectorTemplates, getConnectorTemplate } from './catalog';
 describe('curated connector templates', () => {
   it('contains only the supported initial connector set', () => {
     expect(connectorTemplates.map(item => item.id)).toEqual([
-      'postgres', 'mysql', 'mssql', 'oracle', 'mongodb', 'bigquery',
-      'snowflake', 'redshift', 'databricks', 's3', 'azure_blob_storage', 'gcs',
+      'postgres', 'mysql', 'mssql', 'oracle', 'bigquery', 'databricks',
     ]);
   });
 
