@@ -124,10 +124,10 @@ export default function JobMonitorPage() {
     <section className="surface p-5 space-y-3">
       <div className="flex items-center justify-between gap-4">
         <div><h2 className="font-semibold">Execution status</h2><p className="text-xs muted mt-1">Live job state from the connected provider. No estimated completion percentage is displayed.</p></div>
-        <StatusRing state={status === 'SUCCEEDED' ? 'complete' : terminal ? 'stopped' : 'active'} label={statusLabel} size={52}/>
+        <StatusRing state={status === 'SUCCEEDED' ? 'complete' : terminal ? 'stopped' : status === 'RUNNING' ? 'active' : 'idle'} label={statusLabel} size={52}/>
       </div>
-      <div className="flex flex-wrap justify-between gap-2 text-xs muted"><span>{status === 'SUCCEEDED' ? 'Provider confirmed successful completion.' : terminal ? 'Provider reported that this job stopped.' : 'Migration is running. The indicator reflects job activity, not a calculated percentage.'}</span><span>{formatDuration(duration)} elapsed</span></div>
-      {!terminal && <div className="h-2 overflow-hidden rounded-full" style={{ background: 'var(--bg)' }} role="progressbar" aria-label="Migration is running; completion percentage is not available"><div className="migration-progress-indicator h-full w-1/3 rounded-full" style={{ background: 'var(--accent)' }}/></div>}
+      <div className="flex flex-wrap justify-between gap-2 text-xs muted"><span>{status === 'SUCCEEDED' ? 'Provider confirmed successful completion.' : terminal ? 'Provider reported that this job stopped.' : status === 'RUNNING' ? 'Migration is running. The indicator reflects job activity, not a calculated percentage.' : 'Waiting for the provider to start the migration.'}</span><span>{formatDuration(duration)} elapsed</span></div>
+      {status === 'RUNNING' && <div className="h-2 overflow-hidden rounded-full" style={{ background: 'var(--bg)' }} role="progressbar" aria-label="Migration is running; completion percentage is not available"><div className="migration-progress-indicator h-full w-1/3 rounded-full" style={{ background: 'var(--accent)' }}/></div>}
     </section>
 
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
