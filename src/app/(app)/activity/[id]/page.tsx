@@ -78,7 +78,7 @@ export default function JobMonitorPage() {
     void poll();
     const timer = window.setInterval(() => {
       if (!['SUCCEEDED', 'FAILED', 'CANCELLED', 'INCOMPLETE'].includes(String(payload.job?.status))) void poll();
-    }, 5000);
+    }, 3000);
     return () => window.clearInterval(timer);
   }, [poll, payload.job?.status]);
 
@@ -116,7 +116,7 @@ export default function JobMonitorPage() {
     <Link href="/activity" className="btn"><ArrowLeft size={14}/> Back to activity</Link>
     <div className="flex flex-wrap justify-between items-start gap-3">
       <div><div className="text-xs muted font-semibold">WORKSPACE / ACTIVITY / LIVE MONITOR</div><h1 className="text-2xl font-bold mt-1">Migration monitor</h1><p className="text-sm muted mt-1">{payload.job?.pipeline?.name ?? 'Data sync'} · Job {payload.job?.externalJobId ?? id}</p></div>
-      <div className="flex items-center gap-2 text-xs rounded-full border px-3 py-2"><span className={'inline-block w-2 h-2 rounded-full ' + (terminal ? 'bg-slate-400' : 'bg-emerald-500 animate-pulse')}/><span className="capitalize font-semibold">{statusLabel}</span><span className="muted">· {loading ? 'Connecting' : '5s refresh'}</span><button className="ml-1" title="Refresh now" onClick={() => void poll()}><RefreshCw size={13}/></button>{['FAILED', 'INCOMPLETE'].includes(status) && <button className="btn ml-2" disabled={retrying} onClick={() => void retryMigration()}>{retrying ? 'Starting retry…' : 'Retry migration'}</button>}</div>
+      <div className="flex items-center gap-2 text-xs rounded-full border px-3 py-2"><span className={'inline-block w-2 h-2 rounded-full ' + (terminal ? 'bg-slate-400' : 'bg-emerald-500 animate-pulse')}/><span className="capitalize font-semibold">{statusLabel}</span><span className="muted">· {loading ? 'Connecting' : '3s refresh'}</span><button className="ml-1" title="Refresh now" onClick={() => void poll()}><RefreshCw size={13}/></button>{['FAILED', 'INCOMPLETE'].includes(status) && <button className="btn ml-2" disabled={retrying} onClick={() => void retryMigration()}>{retrying ? 'Starting retry…' : 'Retry migration'}</button>}</div>
     </div>
 
     {error && <div className="surface p-3 text-sm flex gap-2 items-start"><AlertTriangle size={15}/><span>{error} {payload.origin === 'local_snapshot' ? 'Showing the last persisted state; live metrics are unavailable.' : ''}</span></div>}
@@ -167,8 +167,8 @@ export default function JobMonitorPage() {
         </div>)}
       </div> : null}
       <div className="surface p-5 space-y-3 lg:col-span-2">
-        <div><h2 className="font-semibold">Table-level migration activity</h2><p className="text-xs muted mt-1">Per-table rows and bytes are taken only from provider attempt streamStats. Reading and writing are shown only when successive counters increase. Airbyte Cloud's public job API does not guarantee per-table counters; ArcticShift does not use the deprecated Configuration API or copy job totals into individual tables.</p></div>
-        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">Progress</th><th className="py-2">Activity</th><th className="py-2 text-right">Records read</th><th className="py-2 text-right">Records committed</th><th className="py-2 text-right">Bytes read</th><th className="py-2 text-right">Bytes committed</th><th className="py-2">Last update</th></tr></thead><tbody>{payload.streams.map(stream => {
+        <div><h2 className="font-semibold">Table-level migration activity</h2><p className="text-xs muted mt-1">Per-table rows fetched, rows committed and bytes committed are refreshed every 3 seconds when the provider exposes stream-level statistics. Missing values remain explicitly unavailable; job-wide totals are not copied into individual tables. Reading and writing are shown only when successive counters increase. Airbyte Cloud's public job API does not guarantee per-table counters; ArcticShift does not use the deprecated Configuration API or copy job totals into individual tables.</p></div>
+        {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">Progress</th><th className="py-2">Activity</th><th className="py-2 text-right">Rows fetched</th><th className="py-2 text-right">Rows committed</th><th className="py-2 text-right">Bytes read</th><th className="py-2 text-right">Bytes committed</th><th className="py-2">Last update</th></tr></thead><tbody>{payload.streams.map(stream => {
           const samples = executionHistory.streamMetrics ?? [];
           const matching = samples.filter(item => item.streamName === stream.name && (item.namespace ?? '') === (stream.namespace ?? ''));
           const ordered = (key: string) => matching.filter(item => item.metricKey === key).sort((a, b) => a.observedAt.localeCompare(b.observedAt));
