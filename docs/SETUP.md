@@ -60,7 +60,7 @@ A hosted worker cannot reach a database bound only to localhost on a developer's
 3. Discover the source streams.
 4. Select streams and supported replication modes.
 5. Create the pipeline and start a manual sync.
-6. Monitor rows synced, bytes transferred, elapsed time and throughput.
+6. Monitor provider-reported job status, records, bytes, duration, and table-level counters when the provider exposes them. Missing per-table telemetry remains unavailable rather than being estimated.
 7. Verify the destination data independently.
 
 For a full walkthrough, open the in-app guide at /docs.
