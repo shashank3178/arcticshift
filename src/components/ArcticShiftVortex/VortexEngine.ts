@@ -64,7 +64,7 @@ interface Card {
   lane: Lane;
   slot: number;
   slotCount: number;
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   mat: THREE.ShaderMaterial;
   stage: 0 | 1 | 2 | 3; // entry, orbit, infall, resting
   tile: number;
@@ -111,7 +111,7 @@ export class VortexEngine {
   private geo = new THREE.PlaneGeometry(1, 1);
   private quadGeo = new THREE.PlaneGeometry(2, 2); // clip-space full-screen quad for the hole pass
   private holeMat: THREE.ShaderMaterial;
-  private holeMesh: THREE.Mesh;
+  private holeMesh: THREE.Object3D;
   private textures: THREE.CanvasTexture[] = [];
   private canvases: HTMLCanvasElement[] = [];
   private lanes: Lane[] = [];
@@ -197,7 +197,7 @@ export class VortexEngine {
       blendSrcAlpha: THREE.OneFactor,
       blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     });
-    this.holeMesh = new THREE.Mesh(this.quadGeo, this.holeMat);
+    this.holeMesh = new THREE.Object3D(this.quadGeo, this.holeMat);
     this.holeMesh.frustumCulled = false;
     this.holeMesh.renderOrder = 10000;
     // Keep the existing orbital/card physics, but hide the black-hole visual pass.
@@ -320,7 +320,7 @@ export class VortexEngine {
       const golden = 0.6180339887;
       for (let k = 0; k < n; k++) {
         const mat = this.makeCardMaterial();
-        const mesh = new THREE.Mesh(this.geo, mat);
+        const mesh = new THREE.Object3D(this.geo, mat);
         mesh.frustumCulled = false;
         mesh.visible = false;
         this.scene.add(mesh);
