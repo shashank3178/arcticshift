@@ -197,7 +197,7 @@ export class VortexEngine {
       blendSrcAlpha: THREE.OneFactor,
       blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     });
-    this.holeMesh = new THREE.Object3D(this.quadGeo, this.holeMat);
+    this.holeMesh = new THREE.Mesh(this.quadGeo, this.holeMat);
     this.holeMesh.frustumCulled = false;
     this.holeMesh.renderOrder = 10000;
     // Keep the existing orbital/card physics, but hide the black-hole visual pass.
@@ -320,7 +320,7 @@ export class VortexEngine {
       const golden = 0.6180339887;
       for (let k = 0; k < n; k++) {
         const mat = this.makeCardMaterial();
-        const mesh = new THREE.Object3D(this.geo, mat);
+        const mesh = new THREE.Mesh(this.geo, mat);
         mesh.frustumCulled = false;
         mesh.visible = false;
         this.scene.add(mesh);
