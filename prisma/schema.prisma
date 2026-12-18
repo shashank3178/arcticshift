@@ -56,7 +56,6 @@ enum AlertRuleType {
   NO_SUCCESS
   LONG_RUNNING
   STALE_TELEMETRY
-  THROUGHPUT_REGRESSION
 }
 
 enum AlertStatus {
