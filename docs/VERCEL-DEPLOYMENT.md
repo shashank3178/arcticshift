@@ -22,7 +22,8 @@ Add these variables in Project → Settings → Environment Variables. Set Produ
 
 | Variable | Value |
 |---|---|
-| DATABASE_URL | PostgreSQL connection string; for Neon, use the pooled connection string and require TLS |
+| DATABASE_URL | PostgreSQL runtime connection string; for Neon, use the pooled (-pooler) connection string and require TLS |
+| DIRECT_URL | Direct, non-pooled PostgreSQL connection string for Prisma CLI schema operations and migrations |
 | APP_BASE_URL | Exact deployed origin, e.g. https://your-project.vercel.app |
 | AUTH0_DOMAIN | Auth0 tenant domain, without a URL path |
 | AUTH0_CLIENT_ID | Auth0 application client ID |
@@ -52,12 +53,12 @@ Replace the example domain with the actual Vercel domain or your custom domain. 
 
 ## 5. Apply Prisma migrations
 
-The application build generates Prisma Client but does not apply database migrations. Before the first production release, run prisma migrate deploy against the production database using the same schema version as the branch being deployed:
+The application build generates Prisma Client but does not apply database migrations. The Prisma schema uses DATABASE_URL for application connections and DIRECT_URL for Prisma CLI migrations. Before the first production release, run prisma migrate deploy against the production database using DIRECT_URL (the non-pooled connection string) and the same schema version as the branch being deployed:
 
     npm ci
     npx prisma migrate deploy
 
-Run this from a trusted release environment with the production DATABASE_URL set, or from a protected CI deployment step. Never use prisma migrate reset or prisma db push to deploy the production schema. Back up the database before applying migrations.
+Run this from a trusted release environment with the production DIRECT_URL set, or from a protected CI deployment step. Keep both connection strings in Vercel's server-side environment variables so Prisma Client generation during the build can resolve the schema. Never use prisma migrate reset or prisma db push to deploy the production schema. Back up the database before applying migrations.
 
 ## 6. Deploy and verify
 
