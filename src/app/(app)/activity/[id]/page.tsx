@@ -157,15 +157,15 @@ export default function JobMonitorPage() {
     </div></section>
 
     <section className="grid gap-4 lg:grid-cols-2">
-      <div className="surface p-5 space-y-3">
-        <div><h2 className="font-semibold">Execution attempts</h2><p className="text-xs muted mt-1">Only attempts returned by the provider are listed. Retry runs are linked separately.</p></div>
-        {executionHistory.attempts?.length ? executionHistory.attempts.map(attempt => <div key={attempt.attemptNumber} className="rounded-lg border p-3 text-sm" style={{ borderColor: 'var(--line)' }}>
+      {executionHistory.attempts?.length ? <div className="surface p-5 space-y-3">
+        <div><h2 className="font-semibold">Execution attempts</h2><p className="text-xs muted mt-1">Only attempt details actually returned by the provider are shown.</p></div>
+        {executionHistory.attempts.map(attempt => <div key={attempt.attemptNumber} className="rounded-lg border p-3 text-sm" style={{ borderColor: 'var(--line)' }}>
           <div className="flex justify-between gap-2"><strong>Attempt {attempt.attemptNumber}</strong><span className="capitalize">{attempt.status.toLowerCase()}</span></div>
           <p className="text-xs muted mt-1">{attempt.startedAt ? new Date(attempt.startedAt).toLocaleString() : 'Start not reported'}{attempt.finishedAt ? ' – ' + new Date(attempt.finishedAt).toLocaleString() : ''}</p>
           <p className="text-xs mt-2">Records: {formatNumber(attempt.rowsSynced)} · Bytes: {formatBytes(attempt.bytesSynced)}</p>
           {attempt.errorSummary && <p className="text-xs mt-2 text-red-500">{attempt.errorSummary}</p>}
-        </div>) : <p className="text-sm muted">Attempt-level details are not reported by the connected provider response yet.</p>}
-      </div>
+        </div>)}
+      </div> : null}
       <div className="surface p-5 space-y-3 lg:col-span-2">
         <div><h2 className="font-semibold">Table-level migration activity</h2><p className="text-xs muted mt-1">Per-table rows and bytes are taken only from provider attempt streamStats. Reading and writing are shown only when successive counters increase. Airbyte Cloud's public job API does not guarantee per-table counters; ArcticShift does not use the deprecated Configuration API or copy job totals into individual tables.</p></div>
         {payload.streams?.length ? <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left muted"><th className="py-2">Table / stream</th><th className="py-2">Sync mode</th><th className="py-2">Progress</th><th className="py-2">Activity</th><th className="py-2 text-right">Records read</th><th className="py-2 text-right">Records committed</th><th className="py-2 text-right">Bytes read</th><th className="py-2 text-right">Bytes committed</th><th className="py-2">Last update</th></tr></thead><tbody>{payload.streams.map(stream => {
