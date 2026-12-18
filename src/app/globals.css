@@ -112,3 +112,14 @@ header[ class~="sticky" ] { min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   .setup-step-content { animation: none; }
 }
+
+
+/* Indeterminate migration activity indicator: moves without implying a completion percentage. */
+@keyframes arcticshift-migration-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(320%); }
+}
+.migration-progress-indicator { animation: arcticshift-migration-progress 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .migration-progress-indicator { animation: none; width: 100%; opacity: .45; }
+}
