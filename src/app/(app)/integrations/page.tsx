@@ -115,11 +115,8 @@ export default function IntegrationsPage() {
     const parsed = configuration;
     const requiredByConnector: Record<string, string[]> = {
       postgres: ['host', 'port', 'database', 'username', 'password'], mysql: ['host', 'port', 'database', 'username', 'password'],
-      bigquery: ['project_id', 'dataset_id', 'credentials_json'], snowflake: ['account', 'database', 'warehouse', 'role', 'schema', 'username', 'password'],
-      redshift: ['host', 'port', 'database', 'username', 'password'], databricks: ['host', 'http_path', 'catalog', 'schema', 'access_token'],
+      bigquery: ['project_id', 'dataset_id', 'credentials_json'], databricks: ['host', 'http_path', 'catalog', 'schema', 'access_token'],
       mssql: ['host', 'database', 'username', 'password'], oracle: ['host', 'port', 'username', 'password', 'database'],
-      mongodb: ['host', 'port', 'database', 'user', 'password'], s3: ['bucket', 'aws_region'],
-      azure_blob_storage: ['azure_blob_storage_account_name', 'azure_blob_storage_account_key', 'azure_blob_storage_container_name'],
       gcs: ['gcs_bucket', 'service_account_json'],
     };
     const missing = (requiredByConnector[connectorId] ?? []).filter(key => parsed[key] === undefined || parsed[key] === null || parsed[key] === '');
