@@ -195,6 +195,7 @@ A green GitHub Actions build validates the code and disposable PostgreSQL migrat
 - Application REST API: docs/API.md
 - Integration API notes: docs/ENGINE-API.md
 - Reliability audit: docs/API-RELIABILITY-AUDIT.md
+- Table-level observability and estimation plan: docs/TABLE-LEVEL-OBSERVABILITY.md
 - Phase 3 submission reliability: docs/PHASE-3-SUBMISSION-RELIABILITY.md
 - Phase 4 alerts and migration intelligence: docs/PHASE-4-ALERTS-INTELLIGENCE.md
 - Verification status: docs/STATUS.md
