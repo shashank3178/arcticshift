@@ -14,7 +14,7 @@ This guide deploys the Next.js application to Vercel while keeping PostgreSQL an
 2. In Vercel, select Add New → Project and import shashank3178/arcticshift.
 3. Select the correct production branch.
 4. Keep the detected Next.js framework and the default npm run build build command. The repository's build script runs prisma generate && next build.
-5. Use Node.js 20 or newer.
+5. Select Node.js 22 or newer in Project Settings → General → Node.js Version. The repository's CI currently validates on Node.js 20, but Node.js 22 is the preferred deployment runtime.
 
 ## 3. Configure environment variables
 
