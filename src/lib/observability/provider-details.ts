@@ -48,9 +48,10 @@ export async function persistProviderExecutionDetails(
       const envelope = record(value);
       const trace = record(envelope?.trace) ?? record(envelope?.trace_message);
       const estimate = record(trace?.estimate);
-      if (String(envelope?.type ?? '').toUpperCase() !== 'TRACE' ||
+      if (!estimate ||
+          String(envelope?.type ?? '').toUpperCase() !== 'TRACE' ||
           String(trace?.type ?? '').toUpperCase() !== 'ESTIMATE' ||
-          String(estimate?.type ?? '').toUpperCase() !== 'STREAM') continue;
+          String(estimate.type ?? '').toUpperCase() !== 'STREAM') continue;
       const streamName = text(estimate.name, 255);
       if (!streamName) continue;
       const namespace = text(estimate.namespace, 255);
