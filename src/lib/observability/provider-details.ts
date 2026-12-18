@@ -25,11 +25,56 @@ export async function persistProviderExecutionDetails(
   observedAt: Date,
 ) {
   const root = record(response.job) ?? response;
+  // Airbyte protocol estimates arrive as TRACE/ESTIMATE envelopes. Some
+  // execution-service versions expose them alongside job details; consume
+  // only structured messages actually returned by the provider.
   const attemptsValue = first(root.attempts, response.attempts);
-  if (!Array.isArray(attemptsValue)) return { attempts: 0, streamMetrics: 0 };
-
+  const messageArrays: unknown[] = [
+    response.messages, response.traceMessages, response.trace_messages,
+    root.messages, root.traceMessages, root.trace_messages,
+  ];
+  if (Array.isArray(attemptsValue)) {
+    for (const item of attemptsValue) {
+      const wrapper = record(item);
+      const attempt = record(wrapper?.attempt) ?? wrapper;
+      if (attempt) messageArrays.push(attempt.messages, attempt.traceMessages, attempt.trace_messages);
+    }
+  }
   let attemptsPersisted = 0;
   let streamMetricsPersisted = 0;
+  for (const values of messageArrays) {
+    if (!Array.isArray(values)) continue;
+    for (const value of values) {
+      const envelope = record(value);
+      const trace = record(envelope?.trace) ?? record(envelope?.trace_message);
+      const estimate = record(trace?.estimate);
+      if (String(envelope?.type ?? '').toUpperCase() !== 'TRACE' ||
+          String(trace?.type ?? '').toUpperCase() !== 'ESTIMATE' ||
+          String(estimate?.type ?? '').toUpperCase() !== 'STREAM') continue;
+      const streamName = text(estimate.name, 255);
+      if (!streamName) continue;
+      const namespace = text(estimate.namespace, 255);
+      const emittedAt = parseProviderDate(trace.emitted_at ?? trace.emittedAt) ?? observedAt;
+      const estimates: Array<[string, unknown, string]> = [
+        ['estimated_rows', estimate.row_estimate ?? estimate.rowEstimate, 'records'],
+        ['estimated_bytes', estimate.byte_estimate ?? estimate.byteEstimate, 'bytes'],
+      ];
+      for (const [metricKey, raw, unit] of estimates) {
+        const value = metric(raw);
+        if (value == null || value.toString().length > 32) continue;
+        await tx.streamMetricObservation.create({
+          data: {
+            jobId: job.id, streamName, namespace, metricKey,
+            numericValue: value.toString(), unit, sourceKind: 'AIRBYTE_TRACE',
+            quality: 'ESTIMATE', observedAt: emittedAt,
+            dimensions: { estimateType: 'STREAM', protocolMessage: 'AirbyteEstimateTraceMessage' } as Prisma.InputJsonObject,
+          },
+        });
+        streamMetricsPersisted += 1;
+      }
+    }
+  }
+  if (!Array.isArray(attemptsValue)) return { attempts: 0, streamMetrics: streamMetricsPersisted };
   for (let index = 0; index < attemptsValue.length; index += 1) {
     const wrapper = record(attemptsValue[index]);
     if (!wrapper) continue;
