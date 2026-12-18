@@ -61,7 +61,7 @@ Persist native metrics whenever available. Derive only where the input data supp
 | Duration | Actual job elapsed time | Provider start/end timestamps | Separate queue/wait time if available |
 | Extraction rate | Extracted records / extraction seconds | Stage timings or timed samples | Derived, label calculation |
 | Load rate | Committed records / load seconds | Stage timings or timed samples | Derived, label calculation |
-| Throughput | Committed bytes / elapsed load seconds | Timed samples/stage timings | Do not derive from only a final total and call it live |
+| Throughput | Deferred; not exposed as a product metric until the provider supplies sufficiently fresh time-series samples | None in the current product | Do not present a derived rate as a live provider metric |
 | Retry count | Attempts after first attempt | Attempt history | Preserve attempt-level outcomes |
 | Stream health | Successful/failed streams | Per-stream stats | Null when provider doesn't expose it |
 | Last successful sync | Completion timestamp | Job history/event | Core dashboard KPI |
@@ -156,13 +156,13 @@ A polling interval is not the same as metric freshness. The UI must show when th
 - Per-stream table with status, counts, bytes, duration, last activity, and error.
 - Historical sync timeline with filters and attempt breakdown.
 - Stage durations when actually available; otherwise don't fabricate Extract/Process/Load segments.
-- Throughput and progress chart only when time-series samples exist. Otherwise show totals and “live progress unavailable from this provider.”
+- Row/byte history only when provider observations exist. Show an indeterminate running state when no trustworthy completion denominator is available.
 - Logs and failure explanation with links back to Airbyte's job/connection when available.
 
 ### Operations
 - Searchable job history across connections.
 - Failure inbox grouped by root-cause category and connector.
-- Alerts for repeated failures, no successful sync within SLA, freshness breach, unusually long duration, throughput regression, schema drift, and stale telemetry.
+- Alerts for repeated failures, no successful sync within SLA, freshness breach, unusually long duration, schema drift, and stale telemetry.
 - Audit log for user actions.
 - Safe retry, pause/resume, manual sync, and configuration actions only where the provider capability and user permission are confirmed.
 
@@ -180,7 +180,7 @@ A polling interval is not the same as metric freshness. The UI must show when th
 
 - Delivery ratio = committed / extracted only when extracted > 0 and both counters refer to compatible aggregation windows. It is a diagnostic ratio, not a universal progress percentage.
 - Job completion percentage must only be displayed if the provider exposes a trustworthy denominator (e.g. known expected records/streams) or the job itself exposes progress. Otherwise show “records committed so far” and current status.
-- Throughput = delta(committed bytes) / delta(time) from consecutive valid samples, not final bytes / elapsed time presented as instantaneous speed.
+- Do not display a throughput rate or ETA in the current product. Revisit only if the provider exposes sufficiently frequent, timestamped counter samples.
 - ETA requires a stable denominator and a robust recent throughput window. Label it “estimated,” show the window, and suppress it when throughput is zero/unstable or the denominator is unknown.
 - Do not sum cumulative counters across repeated snapshots. Use latest value per counter, or deltas between samples.
 - Keep attempts separate from jobs. Job-level totals can aggregate retries; attempt-level metrics explain why extracted and committed counts differ.
